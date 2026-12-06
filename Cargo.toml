@@ -1,0 +1,13 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/paisa-core",
+    "crates/paisa-ledger",
+    "crates/paisa-ingestion",
+    "crates/paisa-reconciliation",
+    "crates/paisa-replay",
+    "crates/paisa-storage",
+    "crates/paisa-api",
+    "crates/paisa-cli",
+    "crates/paisa-observability",
+]

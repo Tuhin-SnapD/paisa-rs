@@ -1,0 +1,9 @@
+[package]
+name = "paisa-ledger"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+paisa-core = { path = "../paisa-core" }
+serde = { version = "1", features = ["derive"] }
+thiserror = "1"
