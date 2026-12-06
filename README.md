@@ -1,8 +1,157 @@
 # Paisa-rs
 
-Deterministic financial reconciliation and double-entry ledger engine in Rust.
+Paisa-rs is a production-inspired, high-performance financial reconciliation and double-entry ledger engine written in Rust. It ingests payment events from multiple sources, normalizes them, records financial transactions through an immutable double-entry ledger, reconciles gateway transactions against bank settlements, identifies discrepancies, and allows complete deterministic replay of financial history.
 
-Cargo workspace with crates: paisa-core, paisa-ledger, paisa-ingestion, paisa-reconciliation, paisa-replay, paisa-storage, paisa-api, paisa-cli, paisa-observability.
+Core guarantee: every accepted financial event is traceable, every posted journal is balanced, every duplicate is handled safely, and every financial state is reproducible.
 
-Build: cargo build --workspace
-Test: cargo test --workspace
+## Vision
+
+Paisa-rs is a deterministic financial truth engine. Given identical initial state, event sequence, configuration, rule versions, and engine version, the resulting ledger state is identical. It distinguishes event delivery guarantees from financial posting guarantees and demonstrates effectively-once financial effects through transactional database guarantees and durable deduplication.
+
+## Technology stack
+
+- Rust (primary language)
+- Tokio (async runtime)
+- Axum (REST APIs)
+- Tonic (gRPC)
+- SQLx (database access)
+- PostgreSQL (persistent storage)
+- rdkafka (Kafka integration)
+- Serde (serialization)
+- Proptest (property-based testing)
+- Criterion (benchmarking)
+- Tracing (structured logging)
+- Prometheus (metrics)
+- OpenTelemetry (distributed tracing)
+- Docker Compose (local infrastructure)
+- React + TypeScript (operations dashboard)
+- Tailwind CSS (styling)
+- Recharts (analytics visualizations)
+
+## Architecture
+
+Cargo workspace with independent crates and clear separation of responsibilities. Dependency direction: core financial logic does not depend on HTTP, Kafka, PostgreSQL, or dashboard implementation details.
+
+Crates:
+
+1. `paisa-core` — Shared domain models, types, errors, financial primitives (Money in minor units, Currency, AccountType, JournalTransaction with balance invariant).
+2. `paisa-ledger` — Double-entry ledger and journal posting engine with integrity verification.
+3. `paisa-ingestion` — Event ingestion, validation, normalization, canonical PaymentEvent model.
+4. `paisa-kafka` — Kafka consumers and producers (planned).
+5. `paisa-reconciliation` — Matching and discrepancy detection (planned).
+6. `paisa-replay` — Deterministic replay and state verification (planned).
+7. `paisa-storage` — PostgreSQL repositories and transactions (planned).
+8. `paisa-api` — Axum REST API (planned).
+9. `paisa-grpc` — Tonic gRPC services (planned).
+10. `paisa-observability` — Metrics, tracing, health checks (planned).
+11. `paisa-cli` — Command-line interface (planned).
+
+## Getting started
+
+Prerequisites:
+
+- Rust toolchain (stable, MSVC on Windows)
+- Visual Studio Build Tools with C++ workload
+- (Optional) PostgreSQL, Kafka, Docker for full stack
+
+Build:
+
+```bash
+cargo build --workspace
+```
+
+Test:
+
+```bash
+cargo test --workspace
+```
+
+## Event ingestion subsystem
+
+Ingestion sources: Kafka topics, REST API, CSV bank statements, MT940 bank statements, JSONL bulk imports. Canonical `PaymentEvent` includes event id, idempotency key, source system, payment reference, merchant id, amount in integer minor units, currency, payment status, event type, event timestamp, received timestamp, metadata, schema version.
+
+Supports validation, schema versioning, normalization, duplicate detection, out-of-order events, configurable retry policies, exponential backoff, dead-letter queues, backpressure, consumer concurrency, graceful shutdown. A synthetic event generator produces realistic payment workloads including malformed, duplicated, delayed, and out-of-order events.
+
+## Double-entry ledger engine
+
+Immutable double-entry accounting. Account types: asset, liability, equity, revenue, expense. Debit/credit entries, journal transactions, account balances, posting, reversals, account hierarchy, multi-currency accounting, snapshots, statements, historical balance queries, complete audit history.
+
+Financial calculations use integer minor units with checked arithmetic—never floating point.
+
+Invariants enforced:
+
+1. Every posted journal has equal total debits and credits per currency.
+2. Posted journal entries cannot be modified or deleted.
+3. Reversals create compensating entries.
+4. An idempotency key cannot produce multiple postings within its scope.
+5. Account balances derivable from journal entries.
+6. Accounts with non-negative constraints cannot become negative.
+7. Every posting is atomic.
+
+Database-level constraints complement application validation. An independent ledger integrity verifier recomputes balances from journals.
+
+## Idempotency and transaction consistency
+
+Durable idempotency records, unique DB constraints, atomic event registration + posting, concurrent duplicate handling, retry-safe processing, crash recovery, transactional outbox, Kafka offset coordination with DB commits, duplicate audit logs. Repeated events never create a second posting. Integration tests simulate simultaneous duplicates and crashes.
+
+## Three-way reconciliation
+
+Compares payment gateway transactions, bank statement transactions, and internal ledger entries. Matching strategies: exact reference, exact amount, currency, configurable timestamp tolerance, fuzzy reference, partial settlements, aggregated settlements, fee/tax deductions, duplicate settlement detection, missing transactions, reversed transactions. Each decision records matched IDs, strategy, evidence, confidence score, tolerance, rule version, final status. Exception categories: FULLY_MATCHED, AMOUNT_MISMATCH, REFERENCE_MISMATCH, TIMESTAMP_MISMATCH, MISSING_IN_BANK, MISSING_IN_GATEWAY, MISSING_IN_LEDGER, PARTIAL_SETTLEMENT, DUPLICATE_SETTLEMENT, UNKNOWN_EXCEPTION. Manual resolution via auditable workflow; never silently modify records.
+
+## Deterministic replay
+
+Full-day, date-range, partition, and offset replay; isolated shadow ledger; checkpoints; interrupted replay recovery; state hashing; original vs replayed comparison; diff reports; historical reconstruction.
+
+CLI target:
+
+```bash
+paisa replay --date 2026-12-05 --source ./fixtures/day-01.jsonl --verify-determinism
+```
+
+Report includes total/successful/duplicate/failed events, journals generated, invariant results, original and replayed state hashes, determinism result. Replay never mutates the original ledger. Uses stable ordering, explicit timestamps, deterministic identifiers, versioned rules.
+
+## REST and gRPC APIs
+
+REST endpoints:
+
+- POST /v1/events
+- POST /v1/statements
+- POST /v1/reconcile
+- GET /v1/reconcile/:id
+- GET /v1/ledger/accounts/:id
+- GET /v1/ledger/entries/:id
+- GET /v1/ledger/accounts/:id/balance
+- POST /v1/replay
+- GET /v1/replay/:id
+- GET /v1/exceptions
+- POST /v1/exceptions/:id/resolve
+- GET /v1/metrics
+- GET /v1/health
+
+Equivalent gRPC services. OpenAPI docs, protobuf definitions, validation, pagination, structured errors, auth-ready middleware, tenant isolation, rate limiting, request correlation IDs.
+
+## Operations dashboard
+
+React + TypeScript control plane: dark-first, charcoal/navy backgrounds, restrained green accents. Screens: Overview, Event Explorer, Ledger Explorer, Reconciliation Workbench, Replay Studio, Performance Lab, System Health. Development uses a clearly labeled seeded demo dataset; no fabricated live stats.
+
+## Observability
+
+Prometheus metrics, structured JSON logging, OpenTelemetry tracing, distributed trace correlation, health checks.
+
+## Roadmap
+
+- [x] Workspace scaffold and core primitives
+- [x] Ledger posting engine with invariants
+- [ ] Kafka integration
+- [ ] PostgreSQL storage and migrations
+- [ ] Reconciliation engine
+- [ ] Replay engine
+- [ ] REST/gRPC APIs
+- [ ] Dashboard
+- [ ] Observability wiring
+- [ ] Benchmarks and property tests
+
+## License
+
+MIT (placeholder).
+'@ | Set-Content -Path "C:\Users\tuhin\OneDrive\Desktop\paisa-rs\README.md"
