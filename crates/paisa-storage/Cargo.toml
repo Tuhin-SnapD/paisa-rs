@@ -5,3 +5,10 @@ edition = "2021"
 
 [dependencies]
 paisa-core = { path = "../paisa-core" }
+paisa-ledger = { path = "../paisa-ledger" }
+paisa-ingestion = { path = "../paisa-ingestion" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+async-trait = { workspace = true }
