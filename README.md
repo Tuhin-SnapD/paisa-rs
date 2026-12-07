@@ -177,6 +177,14 @@ Prometheus metrics, structured JSON logging, OpenTelemetry tracing, distributed 
 - [x] Operations dashboard (`dashboard/`: React + TypeScript + Tailwind CSS + Recharts control plane with Overview, Event Explorer, Ledger Explorer, Reconciliation Workbench, Replay Studio, Performance Lab, System Health)
 - [x] Benchmarks and property tests (`proptest` ledger invariants + `criterion` `ledger_bench`)
 
+### Upcoming Phases
+
+- [ ] **Phase 8 — Live PostgreSQL & SQLx Persistence (`paisa-storage`)**: Implement `PostgresRepository` backed by `sqlx` connection pools, compile-time checked queries against `migrations/001_init.sql`, advisory locks for concurrent idempotency, and automated outbox relay workers.
+- [ ] **Phase 9 — Kafka / Redpanda Streaming Integration (`paisa-kafka`)**: Wire `rdkafka` consumer groups with manual offset commits tied to DB ledger transactions, exponential-backoff retry topics, backpressure controls, and graceful shutdown hooks.
+- [ ] **Phase 10 — Tonic gRPC Server & OpenTelemetry OTLP (`paisa-grpc`, `paisa-observability`)**: Compile `proto/paisa.proto` via `tonic-build`, expose the `PaisaEngine` gRPC service alongside Axum REST, and export distributed spans/metrics via OpenTelemetry OTLP.
+- [ ] **Phase 11 — Multi-Tenant Security & Rate Limiting (`paisa-api`)**: Add JWT/API-key auth middleware, strict tenant isolation across accounts/events/reconciliations, token-bucket rate limiting, and role-based approval gates for exception resolution and reversals.
+- [ ] **Phase 12 — Chaos, Crash-Recovery & Scale Verification**: Add concurrent duplicate storm tests, mid-transaction crash simulation for outbox/checkpoint recovery, multi-100k event Criterion throughput suites, and containerized deployment manifests.
+
 ## License
 
 MIT (placeholder).
