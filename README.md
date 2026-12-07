@@ -175,7 +175,7 @@ Prometheus metrics, structured JSON logging, OpenTelemetry tracing, distributed 
 - [x] Deterministic replay engine (`paisa-replay`: isolated shadow ledger, full/date-range/offset scopes, checkpoints, crash recovery, SHA-256 hash & diff verification)
 - [x] Observability, REST API, and CLI (`paisa-observability`, `paisa-api`, `paisa-cli`, `proto/paisa.proto`, OpenAPI `/v1/openapi.json`)
 - [x] Operations dashboard (`dashboard/`: React + TypeScript + Tailwind CSS + Recharts control plane with Overview, Event Explorer, Ledger Explorer, Reconciliation Workbench, Replay Studio, Performance Lab, System Health)
-- [ ] Benchmarks and property tests (`proptest`, `criterion`)
+- [x] Benchmarks and property tests (`proptest` ledger invariants + `criterion` `ledger_bench`)
 
 ## License
 

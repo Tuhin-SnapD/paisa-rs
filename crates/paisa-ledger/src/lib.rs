@@ -607,4 +607,54 @@ mod tests {
         );
         assert!(ledger.is_integrity_valid());
     }
+
+    mod prop_tests {
+        use super::*;
+        use proptest::prelude::*;
+
+        proptest! {
+            #[test]
+            fn prop_balanced_postings_and_duplicates_preserve_invariants(
+                amounts in proptest::collection::vec(100i64..100_000, 1..40),
+                reverse_first in any::<bool>()
+            ) {
+                let mut ledger = Ledger::new();
+                let acc = StandardAccounts::deterministic(Currency::USD);
+                acc.install(&mut ledger, Currency::USD, 1_764_800_000);
+
+                let mut total_gross = 0i64;
+                for (i, amt) in amounts.iter().enumerate() {
+                    let fee = amt / 40;
+                    let net = amt - fee;
+                    let tx = JournalTransaction {
+                        id: JournalId::deterministic(&format!("prop-j-{i}")),
+                        idempotency_key: format!("prop-k-{i}"),
+                        event_id: None,
+                        description: "prop".to_string(),
+                        reversal_of: None,
+                        entries: vec![
+                            JournalEntry::debit(acc.gateway_clearing, Money::new(*amt, Currency::USD)),
+                            JournalEntry::credit(acc.merchant_payable, Money::new(net, Currency::USD)),
+                            JournalEntry::credit(acc.platform_revenue, Money::new(fee, Currency::USD)),
+                        ],
+                        created_at: 1_764_900_000 + i as i64,
+                    };
+                    prop_assert!(ledger.post(tx.clone()).is_ok());
+                    // Duplicate idempotency key never mutates state
+                    prop_assert_eq!(ledger.post(tx), Err(CoreError::DuplicateIdempotency));
+                    total_gross += *amt;
+                }
+
+                prop_assert_eq!(ledger.balance(&acc.gateway_clearing), total_gross);
+                prop_assert!(ledger.is_integrity_valid());
+
+                if reverse_first {
+                    let j0 = JournalId::deterministic("prop-j-0");
+                    ledger.reverse_journal(j0, JournalId::deterministic("prop-rev-0"), "prop-rev-0", 1_764_999_999).unwrap();
+                    prop_assert_eq!(ledger.balance(&acc.gateway_clearing), total_gross - amounts[0]);
+                    prop_assert!(ledger.is_integrity_valid());
+                }
+            }
+        }
+    }
 }
