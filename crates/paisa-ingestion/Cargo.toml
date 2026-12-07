@@ -5,4 +5,8 @@ edition = "2021"
 
 [dependencies]
 paisa-core = { path = "../paisa-core" }
-serde = { version = "1", features = ["derive"] }
+paisa-ledger = { path = "../paisa-ledger" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+csv = { workspace = true }
+thiserror = { workspace = true }

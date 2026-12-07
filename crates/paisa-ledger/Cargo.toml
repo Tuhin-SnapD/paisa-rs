@@ -5,5 +5,12 @@ edition = "2021"
 
 [dependencies]
 paisa-core = { path = "../paisa-core" }
-serde = { version = "1", features = ["derive"] }
-thiserror = "1"
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+uuid = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }
+
+[dev-dependencies]
+proptest = { workspace = true }

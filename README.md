@@ -140,18 +140,16 @@ Prometheus metrics, structured JSON logging, OpenTelemetry tracing, distributed 
 
 ## Roadmap
 
-- [x] Workspace scaffold and core primitives
-- [x] Ledger posting engine with invariants
-- [ ] Kafka integration
-- [ ] PostgreSQL storage and migrations
-- [ ] Reconciliation engine
-- [ ] Replay engine
-- [ ] REST/gRPC APIs
-- [ ] Dashboard
-- [ ] Observability wiring
-- [ ] Benchmarks and property tests
+- [x] Workspace scaffold and core primitives (`paisa-core`: `Money`, `Currency`, deterministic IDs, `JournalTransaction`, `PaymentEvent`, `BankStatementLine`, `StateHash`)
+- [x] Ledger posting engine with invariants (`paisa-ledger`: multi-currency balances, reversals, historical snapshots, statements, SHA-256 state hashing, integrity verifier)
+- [x] Event ingestion, normalization, and parsers (`paisa-ingestion`: JSONL, CSV, MT940, DLQ, deduplication, synthetic workload generator)
+- [ ] Storage engine, migrations, and event bus (`paisa-storage`)
+- [ ] Three-way reconciliation engine (`paisa-reconciliation`)
+- [ ] Deterministic replay engine (`paisa-replay`)
+- [ ] Observability, REST API, and CLI (`paisa-observability`, `paisa-api`, `paisa-cli`)
+- [ ] Operations dashboard (React + TypeScript + Tailwind CSS + Recharts)
+- [ ] Benchmarks and property tests (`proptest`, `criterion`)
 
 ## License
 
 MIT (placeholder).
-'@ | Set-Content -Path "C:\Users\tuhin\OneDrive\Desktop\paisa-rs\README.md"
