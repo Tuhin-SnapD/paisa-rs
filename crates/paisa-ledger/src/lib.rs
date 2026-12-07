@@ -392,7 +392,7 @@ impl Ledger {
         struct CanonicalState<'a> {
             accounts: &'a BTreeMap<AccountId, Account>,
             balances: Vec<CanonicalBalance>,
-            journals: &'a Vec<JournalTransaction>,
+            journals: Vec<&'a JournalTransaction>,
         }
 
         let balances = self
@@ -406,10 +406,13 @@ impl Ledger {
             })
             .collect();
 
+        let mut journals: Vec<&JournalTransaction> = self.journals.iter().collect();
+        journals.sort_by(|a, b| a.created_at.cmp(&b.created_at).then_with(|| a.id.cmp(&b.id)));
+
         let state = CanonicalState {
             accounts: &self.accounts,
             balances,
-            journals: &self.journals,
+            journals,
         };
         let bytes = serde_json::to_vec(&state).expect("canonical ledger serialization");
         StateHash::from_canonical_bytes(&bytes, self.journals.len(), self.accounts.len())

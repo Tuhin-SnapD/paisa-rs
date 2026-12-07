@@ -5,3 +5,19 @@ edition = "2021"
 
 [dependencies]
 paisa-core = { path = "../paisa-core" }
+paisa-ledger = { path = "../paisa-ledger" }
+paisa-ingestion = { path = "../paisa-ingestion" }
+paisa-storage = { path = "../paisa-storage" }
+paisa-reconciliation = { path = "../paisa-reconciliation" }
+paisa-replay = { path = "../paisa-replay" }
+paisa-observability = { path = "../paisa-observability" }
+axum = { workspace = true }
+tokio = { workspace = true }
+tower = { workspace = true }
+tower-http = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+tracing = { workspace = true }
+thiserror = { workspace = true }
+uuid = { workspace = true }

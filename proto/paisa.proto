@@ -1,0 +1,106 @@
+syntax = "proto3";
+
+package paisa.v1;
+
+service PaisaEngine {
+  rpc IngestEvent (IngestEventRequest) returns (IngestEventResponse);
+  rpc IngestStatement (IngestStatementRequest) returns (IngestStatementResponse);
+  rpc RunReconciliation (RunReconciliationRequest) returns (ReconciliationReportResponse);
+  rpc GetReconciliation (GetByIdRequest) returns (ReconciliationReportResponse);
+  rpc GetAccountBalance (GetAccountBalanceRequest) returns (AccountBalanceResponse);
+  rpc RunReplay (RunReplayRequest) returns (ReplayReportResponse);
+  rpc ResolveException (ResolveExceptionRequest) returns (ExceptionResponse);
+  rpc Health (HealthRequest) returns (HealthResponse);
+}
+
+message IngestEventRequest {
+  string idempotency_key = 1;
+  string source_system = 2;
+  string payment_ref = 3;
+  string merchant_id = 4;
+  int64 amount_minor = 5;
+  string currency = 6;
+  string status = 7;
+  string event_type = 8;
+  int64 event_timestamp = 9;
+  uint32 schema_version = 10;
+}
+
+message IngestEventResponse {
+  string outcome = 1;
+  string event_id = 2;
+  string journal_id = 3;
+}
+
+message IngestStatementRequest {
+  string format = 1; // csv | mt940
+  string source = 2;
+  string payload = 3;
+}
+
+message IngestStatementResponse {
+  uint32 lines_added = 1;
+}
+
+message RunReconciliationRequest {
+  int64 timestamp_tolerance_secs = 1;
+  int64 fee_tolerance_minor = 2;
+  uint32 max_fuzzy_distance = 3;
+}
+
+message GetByIdRequest {
+  string id = 1;
+}
+
+message ReconciliationReportResponse {
+  string run_id = 1;
+  string rule_version = 2;
+  uint32 total_gateway_events = 3;
+  uint32 matched_count = 4;
+  uint32 exception_count = 5;
+}
+
+message GetAccountBalanceRequest {
+  string account_id = 1;
+  string currency = 2;
+  int64 as_of_ts = 3;
+}
+
+message AccountBalanceResponse {
+  string account_id = 1;
+  string currency = 2;
+  int64 balance_minor = 3;
+}
+
+message RunReplayRequest {
+  string scope_type = 1; // FULL | DATE_RANGE | OFFSET_RANGE
+  int64 from_ts = 2;
+  int64 to_ts = 3;
+  bool verify_determinism = 4;
+}
+
+message ReplayReportResponse {
+  string replay_id = 1;
+  bool deterministic = 2;
+  string original_state_hash = 3;
+  string replayed_state_hash = 4;
+}
+
+message ResolveExceptionRequest {
+  string exception_id = 1;
+  string resolved_by = 2;
+  string note = 3;
+  bool ignore = 4;
+}
+
+message ExceptionResponse {
+  string exception_id = 1;
+  string status = 2;
+}
+
+message HealthRequest {}
+
+message HealthResponse {
+  string status = 1;
+  bool ledger_integrity_valid = 2;
+}

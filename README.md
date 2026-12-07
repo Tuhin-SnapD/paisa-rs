@@ -32,19 +32,18 @@ Paisa-rs is a deterministic financial truth engine. Given identical initial stat
 
 Cargo workspace with independent crates and clear separation of responsibilities. Dependency direction: core financial logic does not depend on HTTP, Kafka, PostgreSQL, or dashboard implementation details.
 
-Crates:
+Crates & Workspace Layout:
 
-1. `paisa-core` — Shared domain models, types, errors, financial primitives (Money in minor units, Currency, AccountType, JournalTransaction with balance invariant).
-2. `paisa-ledger` — Double-entry ledger and journal posting engine with integrity verification.
-3. `paisa-ingestion` — Event ingestion, validation, normalization, canonical PaymentEvent model.
-4. `paisa-kafka` — Kafka consumers and producers (planned).
-5. `paisa-reconciliation` — Matching and discrepancy detection (planned).
-6. `paisa-replay` — Deterministic replay and state verification (planned).
-7. `paisa-storage` — PostgreSQL repositories and transactions (planned).
-8. `paisa-api` — Axum REST API (planned).
-9. `paisa-grpc` — Tonic gRPC services (planned).
-10. `paisa-observability` — Metrics, tracing, health checks (planned).
-11. `paisa-cli` — Command-line interface (planned).
+1. `paisa-core` — Shared domain models, types, errors, financial primitives (`Money` in minor units, `Currency`, deterministic UUIDv5 IDs, `AccountType`, `JournalTransaction`, `PaymentEvent`, `BankStatementLine`, `DiscrepancyCategory`, `StateHash`).
+2. `paisa-ledger` — Double-entry ledger and journal posting engine with multi-currency totals, reversals, hierarchical rollups, historical queries, statements, SHA-256 state hashing, and integrity verification.
+3. `paisa-ingestion` — Event ingestion, schema normalization, validation, JSONL/CSV/MT940 parsers, deduplication, dead-letter isolation, and synthetic workload generator.
+4. `paisa-reconciliation` — Three-way matching engine (gateway vs bank vs ledger) with exact, fuzzy Levenshtein, fee-tolerance, timestamp window, aggregated/partial/duplicate settlement detection, and auditable exception resolution.
+5. `paisa-replay` — Deterministic shadow-ledger replay engine supporting full/date-range/offset scopes, checkpoints, interrupted recovery, and SHA-256 hash diffing.
+6. `paisa-storage` — Atomic event+ledger storage engine, durable idempotency records, transactional outbox, Kafka-compatible `EventBus` topic/offset broker, PostgreSQL schema (`migrations/001_init.sql`), and `docker-compose.yml`.
+7. `paisa-observability` — Prometheus exposition metrics, structured `tracing` initialization, latency counters, and component health reporting.
+8. `paisa-api` — Axum REST API with OpenAPI spec (`/v1/openapi.json`), gRPC protobuf contract (`proto/paisa.proto`), request correlation IDs, CORS, and seeded demo workspace support.
+9. `paisa-cli` — `paisa` CLI binary (`serve`, `replay`, `reconcile`, `generate-fixtures`, `verify-ledger`).
+10. `dashboard/` — React + TypeScript + Tailwind CSS + Recharts operations control plane.
 
 ## Getting started
 
@@ -146,7 +145,7 @@ Prometheus metrics, structured JSON logging, OpenTelemetry tracing, distributed 
 - [x] Storage engine, migrations, and event bus (`paisa-storage`: atomic event+ledger posting, transactional outbox, `EventBus` topic/offset broker, PostgreSQL `migrations/001_init.sql`, `docker-compose.yml`)
 - [x] Three-way reconciliation engine (`paisa-reconciliation`: exact, fuzzy Levenshtein, fee-tolerance, timestamp window, aggregated/partial/duplicate settlement detection, auditable exception resolution)
 - [x] Deterministic replay engine (`paisa-replay`: isolated shadow ledger, full/date-range/offset scopes, checkpoints, crash recovery, SHA-256 hash & diff verification)
-- [ ] Observability, REST API, and CLI (`paisa-observability`, `paisa-api`, `paisa-cli`)
+- [x] Observability, REST API, and CLI (`paisa-observability`, `paisa-api`, `paisa-cli`, `proto/paisa.proto`, OpenAPI `/v1/openapi.json`)
 - [ ] Operations dashboard (React + TypeScript + Tailwind CSS + Recharts)
 - [ ] Benchmarks and property tests (`proptest`, `criterion`)
 

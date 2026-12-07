@@ -3,5 +3,21 @@ name = "paisa-cli"
 version = "0.1.0"
 edition = "2021"
 
+[[bin]]
+name = "paisa"
+path = "src/main.rs"
+
 [dependencies]
 paisa-core = { path = "../paisa-core" }
+paisa-ledger = { path = "../paisa-ledger" }
+paisa-ingestion = { path = "../paisa-ingestion" }
+paisa-storage = { path = "../paisa-storage" }
+paisa-reconciliation = { path = "../paisa-reconciliation" }
+paisa-replay = { path = "../paisa-replay" }
+paisa-observability = { path = "../paisa-observability" }
+paisa-api = { path = "../paisa-api" }
+clap = { workspace = true }
+tokio = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+tracing = { workspace = true }
