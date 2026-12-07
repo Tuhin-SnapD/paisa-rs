@@ -51,18 +51,46 @@ Prerequisites:
 
 - Rust toolchain (stable, MSVC on Windows)
 - Visual Studio Build Tools with C++ workload
-- (Optional) PostgreSQL, Kafka, Docker for full stack
+- Node.js 20+ & pnpm (for the Operations Dashboard)
+- (Optional) Docker for PostgreSQL 16 + Redpanda/Kafka (`docker compose up -d`)
 
-Build:
+### 1. Build & Test Rust Workspace
 
 ```bash
 cargo build --workspace
+cargo test --workspace
 ```
 
-Test:
+### 2. Start the Backend REST API (with seeded demo dataset)
 
 ```bash
-cargo test --workspace
+cargo run -p paisa-cli -- serve --host 127.0.0.1 --port 8080 --seed 120
+```
+
+### 3. Start the Operations Dashboard
+
+```bash
+cd dashboard
+pnpm install
+pnpm run dev
+```
+
+Open `http://127.0.0.1:5173` (proxied to the Rust API at `http://127.0.0.1:8080`).
+
+### 4. CLI Commands
+
+```bash
+# Generate synthetic payment JSONL + bank settlement CSV fixtures
+cargo run -p paisa-cli -- generate-fixtures --out-dir ./fixtures --count 100
+
+# Replay fixtures in an isolated shadow ledger & verify SHA-256 determinism
+cargo run -p paisa-cli -- replay --date 2026-12-05 --source ./fixtures/day-01.jsonl --verify-determinism
+
+# Run three-way reconciliation from CLI
+cargo run -p paisa-cli -- reconcile --events ./fixtures/day-01.jsonl --statements ./fixtures/bank-day-01.csv
+
+# Verify double-entry ledger invariants
+cargo run -p paisa-cli -- verify-ledger --source ./fixtures/day-01.jsonl
 ```
 
 ## Event ingestion subsystem
@@ -146,7 +174,7 @@ Prometheus metrics, structured JSON logging, OpenTelemetry tracing, distributed 
 - [x] Three-way reconciliation engine (`paisa-reconciliation`: exact, fuzzy Levenshtein, fee-tolerance, timestamp window, aggregated/partial/duplicate settlement detection, auditable exception resolution)
 - [x] Deterministic replay engine (`paisa-replay`: isolated shadow ledger, full/date-range/offset scopes, checkpoints, crash recovery, SHA-256 hash & diff verification)
 - [x] Observability, REST API, and CLI (`paisa-observability`, `paisa-api`, `paisa-cli`, `proto/paisa.proto`, OpenAPI `/v1/openapi.json`)
-- [ ] Operations dashboard (React + TypeScript + Tailwind CSS + Recharts)
+- [x] Operations dashboard (`dashboard/`: React + TypeScript + Tailwind CSS + Recharts control plane with Overview, Event Explorer, Ledger Explorer, Reconciliation Workbench, Replay Studio, Performance Lab, System Health)
 - [ ] Benchmarks and property tests (`proptest`, `criterion`)
 
 ## License
