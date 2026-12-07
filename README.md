@@ -145,7 +145,7 @@ Prometheus metrics, structured JSON logging, OpenTelemetry tracing, distributed 
 - [x] Event ingestion, normalization, and parsers (`paisa-ingestion`: JSONL, CSV, MT940, DLQ, deduplication, synthetic workload generator)
 - [x] Storage engine, migrations, and event bus (`paisa-storage`: atomic event+ledger posting, transactional outbox, `EventBus` topic/offset broker, PostgreSQL `migrations/001_init.sql`, `docker-compose.yml`)
 - [x] Three-way reconciliation engine (`paisa-reconciliation`: exact, fuzzy Levenshtein, fee-tolerance, timestamp window, aggregated/partial/duplicate settlement detection, auditable exception resolution)
-- [ ] Deterministic replay engine (`paisa-replay`)
+- [x] Deterministic replay engine (`paisa-replay`: isolated shadow ledger, full/date-range/offset scopes, checkpoints, crash recovery, SHA-256 hash & diff verification)
 - [ ] Observability, REST API, and CLI (`paisa-observability`, `paisa-api`, `paisa-cli`)
 - [ ] Operations dashboard (React + TypeScript + Tailwind CSS + Recharts)
 - [ ] Benchmarks and property tests (`proptest`, `criterion`)
