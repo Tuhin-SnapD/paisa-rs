@@ -23,7 +23,7 @@ hex = "0.4"
 tokio = { version = "1", features = ["full"] }
 axum = "0.7"
 tower = { version = "0.4", features = ["util"] }
-tower-http = { version = "0.5", features = ["cors", "trace", "request-id", "util"] }
+tower-http = { version = "0.7", features = ["cors", "trace", "request-id", "util"] }
 clap = { version = "4", features = ["derive"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json", "fmt"] }
