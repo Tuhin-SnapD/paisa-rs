@@ -411,7 +411,10 @@ impl ReconciliationEngine {
                         evidence,
                     });
                 }
-            } else if diff <= self.config.fee_tolerance_minor && ledger_matches {
+            } else if diff <= self.config.fee_tolerance_minor
+                && total_bank_amount > 0
+                && ledger_matches
+            {
                 evidence.push(format!(
                     "Matched within fee tolerance ({} minor <= {} minor)",
                     diff, self.config.fee_tolerance_minor
@@ -630,7 +633,7 @@ fn levenshtein(a: &str, b: &str) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use paisa_ingestion::{event_to_journal, SyntheticWorkloadGenerator};
+    use paisa_ingestion::{event_to_journal, parse_mt940_statement, SyntheticWorkloadGenerator};
     use paisa_ledger::StandardAccounts;
 
     #[test]
@@ -672,5 +675,47 @@ mod tests {
         )
         .unwrap();
         assert_eq!(resolved.status, ExceptionStatus::Resolved);
+    }
+
+    #[test]
+    fn mt940_debit_does_not_match_a_capture() {
+        // The second amount is smaller than the default fee tolerance.
+        for amount in [250050, 20] {
+            let mut ds = SyntheticWorkloadGenerator::generate(1, 1_764_900_000);
+            ds.events[0].amount_minor = amount;
+            ds.events[0].currency = Currency::USD;
+            // The generated fee would exceed the small amount.
+            ds.events[0].metadata.clear();
+            let mut ledger = Ledger::new();
+            StandardAccounts::deterministic(Currency::USD).install(
+                &mut ledger,
+                Currency::USD,
+                1_764_800_000,
+            );
+            ledger
+                .post(event_to_journal(&ds.events[0]).unwrap())
+                .unwrap();
+
+            let mt940 = format!(
+                ":61:261205D{},{:02}NTRFPAY-00001\n:86:Settlement PAY-00001\n",
+                amount / 100,
+                amount % 100
+            );
+            let bank = parse_mt940_statement(&mt940, "swift").unwrap();
+            let report = ReconciliationEngine::default().reconcile(
+                &ds.events,
+                &bank,
+                &ledger,
+                ReconciliationId::deterministic("run-debit"),
+                1_764_905_000,
+            );
+
+            assert_eq!(report.matched_count, 0);
+            assert_eq!(report.decisions[0].bank_amount_minor, Some(-amount));
+            assert_eq!(
+                report.decisions[0].category,
+                DiscrepancyCategory::AmountMismatch
+            );
+        }
     }
 }

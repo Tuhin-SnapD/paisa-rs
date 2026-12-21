@@ -404,7 +404,15 @@ pub fn parse_mt940_statement(
                 .unwrap_or(after_dc.len());
             let amount_str = &after_dc[..digits_end];
             let clean = amount_str.replace(',', ".");
-            let minor = parse_decimal_minor(&clean)?;
+            let magnitude = parse_decimal_minor(&clean)?;
+            // D (debit) and RC (reversed credit) take money out of the account.
+            let mark = &rest[..=amount_start];
+            let is_reversal = mark[..amount_start].ends_with('R');
+            let minor = if mark.ends_with('D') != is_reversal {
+                -magnitude
+            } else {
+                magnitude
+            };
             let ref_part = after_dc[digits_end..].trim().to_string();
             let stmt_ref = if ref_part.is_empty() {
                 format!("MT940-{}", lines.len() + 1)
@@ -710,5 +718,19 @@ mod tests {
         assert_eq!(mt_lines.len(), 1);
         assert_eq!(mt_lines[0].amount_minor, 250050);
         assert_eq!(mt_lines[0].payment_ref, "PAY-00001");
+    }
+
+    #[test]
+    fn mt940_debit_credit_marks_set_the_sign() {
+        for (mark, expected) in [
+            ("C", 250050),
+            ("D", -250050),
+            ("RC", -250050),
+            ("RD", 250050),
+        ] {
+            let mt940 = format!(":61:261205{mark}2500,50NTRFPAY-00001\n");
+            let lines = parse_mt940_statement(&mt940, "swift").unwrap();
+            assert_eq!(lines[0].amount_minor, expected, "mark {mark}");
+        }
     }
 }
