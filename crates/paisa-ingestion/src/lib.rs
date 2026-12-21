@@ -1,3 +1,4 @@
+use chrono::{NaiveDate, NaiveTime};
 pub use paisa_core::{
     BankStatementLine, CoreError, Currency, EntrySide, EventId, JournalEntry, JournalId,
     JournalTransaction, Money, PaymentEvent, StatementLineId,
@@ -362,7 +363,15 @@ pub fn parse_csv_bank_statement(
     Ok(lines)
 }
 
+fn mt940_timestamp(date: Option<&str>, tag: &str) -> Result<i64, IngestionError> {
+    date.filter(|date| date.bytes().all(|b| b.is_ascii_digit()))
+        .and_then(|date| NaiveDate::parse_from_str(date, "%y%m%d").ok())
+        .map(|date| date.and_time(NaiveTime::MIN).and_utc().timestamp())
+        .ok_or_else(|| IngestionError::Format(format!("invalid {tag} date: expected YYMMDD")))
+}
+
 /// Parses a lightweight SWIFT MT940 statement excerpt (`:61:` statement lines and `:86:` remittance info).
+/// Dates use UTC midnight; years 70–99 mean 1970–1999, and 00–69 mean 2000–2069.
 pub fn parse_mt940_statement(
     input: &str,
     source: &str,
@@ -375,13 +384,16 @@ pub fn parse_mt940_statement(
         let line = raw_line.trim();
         if let Some(rest) = line.strip_prefix(":60F:") {
             // Format example: C261205USD10000,00
-            if rest.len() >= 10 {
-                let ccy_str = &rest[7..10];
+            mt940_timestamp(rest.get(1..7), ":60F:")?;
+            if let Some(ccy_str) = rest.get(7..10) {
                 if let Ok(c) = Currency::from_str(ccy_str) {
                     currency = c;
                 }
             }
+        } else if let Some(rest) = line.strip_prefix(":62F:") {
+            mt940_timestamp(rest.get(1..7), ":62F:")?;
         } else if let Some(rest) = line.strip_prefix(":61:") {
+            let timestamp = mt940_timestamp(rest.get(..6), ":61:")?;
             // Example: 261205C15000NTRFPAY-001
             let amount_start = rest
                 .find(['C', 'D'])
@@ -399,7 +411,7 @@ pub fn parse_mt940_statement(
             } else {
                 ref_part
             };
-            pending_61 = Some((minor, 1_764_900_000 + (lines.len() as i64) * 60, stmt_ref));
+            pending_61 = Some((minor, timestamp, stmt_ref));
         } else if let Some(rest) = line.strip_prefix(":86:") {
             if let Some((amount_minor, ts, stmt_ref)) = pending_61.take() {
                 let payment_ref = rest
@@ -645,6 +657,46 @@ mod tests {
         assert_eq!(res.accepted.len(), 15);
         assert_eq!(res.duplicates.len(), 1);
         assert_eq!(res.dead_letters.len(), 1);
+    }
+
+    #[test]
+    fn mt940_uses_each_value_date_at_utc_midnight() {
+        let statement = concat!(
+            ":60F:C240228EUR100,00\n",
+            ":61:2612051206C2,50NTRFREF-1\n:86:Payment REF-1\n",
+            ":61:240229C1,25NTRFREF-2\n",
+            ":62F:C261206EUR103,75\n",
+        );
+        let lines = parse_mt940_statement(statement, "swift").unwrap();
+        assert_eq!(lines.len(), 2);
+        for (line, date, minor) in [
+            (&lines[0], 1_796_428_800, 250),
+            (&lines[1], 1_709_164_800, 125),
+        ] {
+            assert_eq!(line.value_date, date);
+            assert_eq!(line.booking_timestamp, date);
+            assert_eq!(line.currency, Currency::EUR);
+            assert_eq!(line.amount_minor, minor);
+        }
+    }
+
+    #[test]
+    fn mt940_rejects_invalid_statement_dates() {
+        for statement in [
+            ":61:230229C1,00NTRF",
+            ":61:12C1,00NTRF",
+            ":61:2é1205C1,00NTRF",
+            ":60F:C261305EUR100,00",
+            ":62F:C260431EUR100,00",
+        ] {
+            assert!(
+                matches!(
+                    parse_mt940_statement(statement, "swift"),
+                    Err(IngestionError::Format(_))
+                ),
+                "accepted invalid date: {statement}"
+            );
+        }
     }
 
     #[test]

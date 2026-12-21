@@ -934,6 +934,7 @@ dependencies = [
 name = "paisa-ingestion"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "csv",
  "paisa-core",
  "paisa-ledger",
