@@ -722,7 +722,12 @@ mod tests {
 
     #[test]
     fn mt940_debit_credit_marks_set_the_sign() {
-        for (mark, expected) in [("C", 250050), ("D", -250050), ("RC", -250050), ("RD", 250050)] {
+        for (mark, expected) in [
+            ("C", 250050),
+            ("D", -250050),
+            ("RC", -250050),
+            ("RD", 250050),
+        ] {
             let mt940 = format!(":61:261205{mark}2500,50NTRFPAY-00001\n");
             let lines = parse_mt940_statement(&mt940, "swift").unwrap();
             assert_eq!(lines[0].amount_minor, expected, "mark {mark}");
