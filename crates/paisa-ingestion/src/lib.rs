@@ -235,11 +235,22 @@ pub fn event_to_journal(event: &PaymentEvent) -> Result<JournalTransaction, Core
     event.validate()?;
     let accounts = StandardAccounts::deterministic(event.currency);
     let journal_id = JournalId::deterministic(&format!("journal:{}", event.idempotency_key));
-    let fee_minor = event
+    let fee_minor = match event
         .metadata
         .get("fee_minor")
         .and_then(|s| s.parse::<i64>().ok())
-        .unwrap_or_else(|| (event.amount_minor * 25) / 1000); // default 2.5% platform fee
+    {
+        Some(fee_minor) => fee_minor,
+        // Default 2.5% platform fee, in checked arithmetic like the rest of
+        // the money paths.
+        None => {
+            event
+                .amount_minor
+                .checked_mul(25)
+                .ok_or(CoreError::Overflow)?
+                / 1000
+        }
+    };
 
     let entries = match event.event_type.as_str() {
         "SETTLEMENT_RECEIVED" | "BANK_SETTLED" => {
