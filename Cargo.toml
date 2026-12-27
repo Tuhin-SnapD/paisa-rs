@@ -21,7 +21,7 @@ thiserror = "2"
 sha2 = "0.11"
 hex = "0.4"
 tokio = { version = "1", features = ["full"] }
-axum = "0.7"
+axum = "0.8"
 tower = { version = "0.5", features = ["util"] }
 tower-http = { version = "0.7", features = ["cors", "trace", "request-id", "util"] }
 clap = { version = "4", features = ["derive"] }
