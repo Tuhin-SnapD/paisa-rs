@@ -1,7 +1,7 @@
 use criterion::{criterion_group, criterion_main, Criterion};
-use std::hint::black_box;
 use paisa_core::*;
 use paisa_ledger::{Ledger, StandardAccounts};
+use std::hint::black_box;
 
 fn bench_ledger_posting(c: &mut Criterion) {
     c.bench_function("ledger_post_1000_balanced_journals", |b| {
