@@ -228,17 +228,17 @@ pub fn build_router(state: AppState) -> Router {
             "/v1/reconcile",
             post(post_reconcile).get(list_reconcile_runs),
         )
-        .route("/v1/reconcile/:id", get(get_reconcile_run))
+        .route("/v1/reconcile/{id}", get(get_reconcile_run))
         .route("/v1/ledger/accounts", get(list_accounts))
-        .route("/v1/ledger/accounts/:id", get(get_account_detail))
-        .route("/v1/ledger/accounts/:id/balance", get(get_account_balance))
-        .route("/v1/ledger/entries/:id", get(get_journal_entry))
+        .route("/v1/ledger/accounts/{id}", get(get_account_detail))
+        .route("/v1/ledger/accounts/{id}/balance", get(get_account_balance))
+        .route("/v1/ledger/entries/{id}", get(get_journal_entry))
         .route("/v1/ledger/journals", get(list_journals))
         .route("/v1/ledger/integrity", get(get_ledger_integrity))
         .route("/v1/replay", post(post_replay).get(list_replays))
-        .route("/v1/replay/:id", get(get_replay))
+        .route("/v1/replay/{id}", get(get_replay))
         .route("/v1/exceptions", get(list_exceptions))
-        .route("/v1/exceptions/:id/resolve", post(resolve_exception))
+        .route("/v1/exceptions/{id}/resolve", post(resolve_exception))
         .route("/v1/demo/seed", post(post_demo_seed))
         .layer(middleware::from_fn_with_state(
             metrics_state,
