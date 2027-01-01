@@ -1,6 +1,6 @@
 [package]
 name = "paisa-replay"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 description = "Deterministic replay of an event log into a shadow ledger, with state hash verification"
 license = "MIT"
