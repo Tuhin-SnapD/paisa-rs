@@ -8,13 +8,10 @@ use axum::{
 };
 use chrono::Utc;
 use paisa_core::*;
-use paisa_ingestion::{
-    RawPaymentPayload, SyntheticWorkloadGenerator,
-};
+use paisa_ingestion::{RawPaymentPayload, SyntheticWorkloadGenerator};
 use paisa_observability::{ComponentHealth, HealthReport, MetricsRegistry};
 use paisa_reconciliation::{
-    ExceptionStatus, ReconciliationEngine, ReconciliationException,
-    ReconciliationReport,
+    ExceptionStatus, ReconciliationEngine, ReconciliationException, ReconciliationReport,
 };
 use paisa_replay::{ReplayEngine, ReplayReport, ReplayScope};
 use paisa_storage::{IngestOutcome, StorageEngine, StorageError};
@@ -48,7 +45,12 @@ impl AppState {
         };
         let store = Arc::new(RwLock::new(store));
         let service = paisa_service::LedgerService::from_parts(store.clone(), metrics.clone());
-        Self { store, metrics, seeded_demo, service }
+        Self {
+            store,
+            metrics,
+            seeded_demo,
+            service,
+        }
     }
 }
 
@@ -314,7 +316,11 @@ async fn get_health(State(state): State<AppState>) -> Json<HealthReport> {
         components: summary
             .components
             .into_iter()
-            .map(|c| ComponentHealth { name: c.name, status: c.status, detail: c.detail })
+            .map(|c| ComponentHealth {
+                name: c.name,
+                status: c.status,
+                detail: c.detail,
+            })
             .collect(),
     })
 }
@@ -531,7 +537,10 @@ async fn post_statements(
         .await?;
     Ok((
         StatusCode::CREATED,
-        Json(IngestStatementResponse { lines_parsed, lines_added }),
+        Json(IngestStatementResponse {
+            lines_parsed,
+            lines_added,
+        }),
     ))
 }
 
@@ -821,7 +830,13 @@ async fn resolve_exception(
 ) -> Result<Json<ReconciliationException>, ApiError> {
     let updated = state
         .service
-        .resolve_exception(&id, req.resolved_by, req.note, req.ignore, Utc::now().timestamp())
+        .resolve_exception(
+            &id,
+            req.resolved_by,
+            req.note,
+            req.ignore,
+            Utc::now().timestamp(),
+        )
         .await?;
     Ok(Json(updated))
 }
