@@ -2,6 +2,12 @@
 name = "paisa-core"
 version = "0.1.0"
 edition = "2021"
+description = "Core money, journal and event types for a double-entry ledger and three-way reconciliation engine"
+license = "MIT"
+repository = "https://github.com/Tuhin-SnapD/paisa-rs"
+readme = "README.md"
+keywords = ["ledger", "double-entry", "accounting", "reconciliation", "fintech"]
+categories = ["finance", "data-structures"]
 
 [dependencies]
 serde = { workspace = true }
