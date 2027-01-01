@@ -62,17 +62,26 @@ impl PaisaEngine for GrpcPaisa {
             .map_err(status)?;
 
         let (outcome, event_id, journal_id) = match summary.outcomes.first() {
-            Some(IngestOutcome::Posted { event_id, journal_id }) => {
-                ("POSTED", event_id.to_string(), journal_id.to_string())
-            }
-            Some(IngestOutcome::Duplicate { original_event_id, original_journal_id, .. }) => (
+            Some(IngestOutcome::Posted {
+                event_id,
+                journal_id,
+            }) => ("POSTED", event_id.to_string(), journal_id.to_string()),
+            Some(IngestOutcome::Duplicate {
+                original_event_id,
+                original_journal_id,
+                ..
+            }) => (
                 "DUPLICATE",
                 original_event_id.to_string(),
                 original_journal_id.to_string(),
             ),
             None => ("NONE", String::new(), String::new()),
         };
-        Ok(Response::new(IngestEventResponse { outcome: outcome.to_string(), event_id, journal_id }))
+        Ok(Response::new(IngestEventResponse {
+            outcome: outcome.to_string(),
+            event_id,
+            journal_id,
+        }))
     }
 
     async fn ingest_statement(
@@ -85,7 +94,9 @@ impl PaisaEngine for GrpcPaisa {
             .ingest_statement(&req.format, &req.payload, &req.source)
             .await
             .map_err(status)?;
-        Ok(Response::new(IngestStatementResponse { lines_added: added as u32 }))
+        Ok(Response::new(IngestStatementResponse {
+            lines_added: added as u32,
+        }))
     }
 
     async fn run_reconciliation(
