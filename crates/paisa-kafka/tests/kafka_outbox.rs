@@ -1,8 +1,12 @@
 //! Outbox-to-Kafka tests against a real broker and a real Postgres.
 //!
-//! These fail rather than skip when either service is missing: a storage or delivery test that
-//! silently does nothing is worse than no test at all. Start them with /tmp/kafka/start.sh and
-//! /tmp/pgtest/start.sh.
+//! They are `#[ignore]`d by default so a plain `cargo test` on a machine with no broker still
+//! means something, and they fail loudly rather than skipping when you do ask for them. Start the
+//! services with /tmp/kafka/start.sh and /tmp/pgtest/start.sh, then run:
+//!
+//! ```text
+//! cargo test -p paisa-kafka --test kafka_outbox -- --ignored --test-threads=1
+//! ```
 
 use paisa_ingestion::SyntheticWorkloadGenerator;
 use paisa_kafka::{KafkaBus, TOPIC};
@@ -48,6 +52,7 @@ async fn bus() -> KafkaBus {
 }
 
 #[tokio::test]
+#[ignore = "needs a live Kafka broker and Postgres; run with --ignored"]
 async fn outbox_rows_reach_the_broker_and_leave_the_queue() {
     let repo = fresh_repo().await;
     let bus = bus().await;
@@ -94,6 +99,7 @@ async fn outbox_rows_reach_the_broker_and_leave_the_queue() {
 }
 
 #[tokio::test]
+#[ignore = "needs a live Kafka broker and Postgres; run with --ignored"]
 async fn a_crash_before_publish_leaves_the_row_pending_and_the_next_drain_delivers_it() {
     let repo = fresh_repo().await;
     let bus = bus().await;
@@ -124,6 +130,7 @@ async fn a_crash_before_publish_leaves_the_row_pending_and_the_next_drain_delive
 }
 
 #[tokio::test]
+#[ignore = "needs a live Kafka broker and Postgres; run with --ignored"]
 async fn draining_twice_does_not_duplicate_delivery() {
     let repo = fresh_repo().await;
     let bus = bus().await;
