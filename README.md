@@ -43,6 +43,31 @@ cargo run -p paisa-cli -- serve --host 127.0.0.1 --port 8080 --seed 120
 cd dashboard && pnpm install && pnpm run dev    # http://127.0.0.1:5173
 ```
 
+## The short version
+
+**Problem.** A payment ledger has to answer two questions with evidence, not assertion: is every journal balanced, and do the gateway, the bank and the ledger agree about the same money? In most systems that proof is a spreadsheet someone rebuilds by hand every month.
+
+**Number.** One command reconciles the bundled day: **100 gateway events, 99 bank lines and 100 journals** into **80 matched** and **21 classified exceptions** (5 amount mismatches, 4 duplicate settlements, 6 missing in bank, 1 missing in gateway, 5 partial settlements). Replaying the same events rebuilds **100 journals across 24 accounts** and returns an **identical SHA-256 state hash** (`1f10e445…`) in **20 ms**. Reproduce:
+
+```bash
+cargo run -p paisa-cli -- reconcile --events ./fixtures/day-01.jsonl --statements ./fixtures/bank-day-01.csv
+cargo run -p paisa-cli -- replay --date 2026-12-05 --source ./fixtures/day-01.jsonl --verify-determinism
+```
+
+**For.** Backend and payments engineers who want the reconciliation rules, the invariants and the replay check readable in one workspace instead of hidden in a vendor's black box.
+
+**Demo.** `cargo run -p paisa-cli -- serve --seed 120` serves the REST API with a seeded day at `http://127.0.0.1:8080/v1/overview`, and `cd dashboard && pnpm run dev` opens the operations dashboard against it.
+
+### Instead of
+
+| Instead of | Use it when | This is for |
+|---|---|---|
+| An existing ledger platform (Blnk, Formance and similar) | You want a running ledger service and its ecosystem today | Reading and changing the reconciliation algorithm itself, in Rust, with the fixtures that prove it |
+| A spreadsheet reconciliation | There is one provider, one bank account and a human who checks it | A repeatable run with typed exception categories, confidence scores and a deterministic replay |
+| Accounting tools (Beancount, ledger) | You are doing bookkeeping, not payment operations | Matching gateway captures against bank settlements, three ways, at the event level |
+
+---
+
 ## What works today
 
 | Area | Built | Planned |
