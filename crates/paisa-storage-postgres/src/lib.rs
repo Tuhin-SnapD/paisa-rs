@@ -12,7 +12,9 @@
 //!   one transaction, so a crash cannot leave a posted journal with no event behind it.
 
 use async_trait::async_trait;
-use paisa_core::{Account, AccountId, CoreError, Currency, EntrySide, EventId, JournalId, PaymentEvent};
+use paisa_core::{
+    Account, AccountId, CoreError, Currency, EntrySide, EventId, JournalId, PaymentEvent,
+};
 use paisa_ingestion::event_to_journal;
 use paisa_ledger::{Ledger, StandardAccounts};
 use paisa_storage::{IngestOutcome, LedgerRepository, StorageError};
@@ -65,7 +67,10 @@ impl PgRepository {
 
     /// Applies the schema. Safe to run more than once.
     pub async fn migrate(&self) -> Result<(), StorageError> {
-        sqlx::raw_sql(SCHEMA_SQL).execute(&self.pool).await.map_err(backend)?;
+        sqlx::raw_sql(SCHEMA_SQL)
+            .execute(&self.pool)
+            .await
+            .map_err(backend)?;
         Ok(())
     }
 
@@ -104,7 +109,9 @@ impl PgRepository {
     }
 
     /// Outbox rows still waiting to be published, oldest first.
-    pub async fn pending_outbox(&self) -> Result<Vec<(Uuid, String, serde_json::Value)>, StorageError> {
+    pub async fn pending_outbox(
+        &self,
+    ) -> Result<Vec<(Uuid, String, serde_json::Value)>, StorageError> {
         let rows = sqlx::query(
             "SELECT id, topic, payload FROM outbox WHERE status = 'pending' ORDER BY created_at, id",
         )
@@ -113,7 +120,13 @@ impl PgRepository {
         .map_err(backend)?;
         Ok(rows
             .into_iter()
-            .map(|r| (r.get::<Uuid, _>("id"), r.get::<String, _>("topic"), r.get("payload")))
+            .map(|r| {
+                (
+                    r.get::<Uuid, _>("id"),
+                    r.get::<String, _>("topic"),
+                    r.get("payload"),
+                )
+            })
             .collect())
     }
 
@@ -206,7 +219,9 @@ impl LedgerRepository for PgRepository {
                 .await
                 .map_err(backend)?;
             if known.is_none() {
-                return Err(StorageError::Core(CoreError::AccountNotFound(entry.account_id)));
+                return Err(StorageError::Core(CoreError::AccountNotFound(
+                    entry.account_id,
+                )));
             }
         }
 
@@ -330,7 +345,11 @@ impl LedgerRepository for PgRepository {
         // The in-memory ledger reports a debit-normal balance for assets and expenses, and a
         // credit-normal balance for liabilities, equity and revenue. Match it exactly.
         let debit_normal = matches!(account_type.as_str(), "asset" | "expense");
-        Ok(if debit_normal { debits - credits } else { credits - debits })
+        Ok(if debit_normal {
+            debits - credits
+        } else {
+            credits - debits
+        })
     }
 }
 
