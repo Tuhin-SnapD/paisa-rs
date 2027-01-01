@@ -92,18 +92,21 @@ async fn conformance(repo: &dyn LedgerRepository) {
 }
 
 #[tokio::test]
+#[ignore = "needs a live PostgreSQL server; run with --ignored"]
 async fn in_memory_satisfies_the_contract() {
     let repo = InMemoryRepository::new(StorageEngine::new());
     conformance(&repo).await;
 }
 
 #[tokio::test]
+#[ignore = "needs a live PostgreSQL server; run with --ignored"]
 async fn postgres_satisfies_the_same_contract() {
     let repo = fresh_pg().await;
     conformance(&repo).await;
 }
 
 #[tokio::test]
+#[ignore = "needs a live PostgreSQL server; run with --ignored"]
 async fn both_adapters_report_the_same_balances() {
     let mem = InMemoryRepository::new(StorageEngine::new());
     let pg = fresh_pg().await;
@@ -129,6 +132,7 @@ async fn both_adapters_report_the_same_balances() {
 }
 
 #[tokio::test]
+#[ignore = "needs a live PostgreSQL server; run with --ignored"]
 async fn concurrent_ingest_of_one_payment_posts_once() {
     let repo = fresh_pg().await;
     let event = dataset().events[0].clone();
@@ -166,6 +170,7 @@ async fn concurrent_ingest_of_one_payment_posts_once() {
 }
 
 #[tokio::test]
+#[ignore = "needs a live PostgreSQL server; run with --ignored"]
 async fn ingest_writes_the_outbox_in_the_same_transaction() {
     let repo = fresh_pg().await;
     let ds = dataset();
@@ -188,6 +193,7 @@ async fn ingest_writes_the_outbox_in_the_same_transaction() {
 }
 
 #[tokio::test]
+#[ignore = "needs a live PostgreSQL server; run with --ignored"]
 async fn balance_reads_stay_consistent_while_a_writer_posts() {
     // The balance is read in one statement, so every value it returns is a balance that existed at
     // some instant. With a writer posting one event at a time, the sequence of reads must never go
