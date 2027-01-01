@@ -5,10 +5,11 @@
 //! exporter is `file`, so the assertion is on the span that actually crossed the wire, not on a
 //! mock exporter's in-process buffer. If the binary is missing the test fails and says so.
 //!
-//! It needs that binary on disk, so it is `#[ignore]`d by default and run on demand:
+//! CI runs it against the pinned collector the integration job downloads. Locally, put the binary at
+//! `/tmp/otelcol/otelcol-contrib` with `/tmp/otelcol/config.yaml` beside it, then:
 //!
 //! ```text
-//! cargo test -p paisa-service --test otel_export -- --ignored
+//! cargo test -p paisa-service --test otel_export
 //! ```
 
 use paisa_observability::otlp;
@@ -68,7 +69,6 @@ fn event(key: &str) -> paisa_ingestion::RawPaymentPayload {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "needs otelcol-contrib at /tmp/otelcol/otelcol-contrib; run with --ignored"]
 async fn service_spans_reach_a_real_collector() {
     let mut collector = start_collector();
     assert!(
