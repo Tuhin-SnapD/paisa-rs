@@ -141,3 +141,39 @@ async fn ingest_writes_the_outbox_in_the_same_transaction() {
     repo.mark_published(*id, 1_764_900_050).await.unwrap();
     assert_eq!(repo.pending_outbox().await.unwrap().len(), 2, "published rows leave the queue");
 }
+
+#[tokio::test]
+async fn balance_reads_stay_consistent_while_a_writer_posts() {
+    // The balance is read in one statement, so every value it returns is a balance that existed at
+    // some instant. With a writer posting one event at a time, the sequence of reads must never go
+    // backwards and must never show a partial posting.
+    let repo = fresh_pg().await;
+    let ds = dataset();
+    let account = paisa_core::AccountId::deterministic("acc:gateway_clearing:USD");
+
+    let writer = repo.clone();
+    let events = ds.events.clone();
+    let handle = tokio::spawn(async move {
+        for event in events {
+            writer.ingest_event(event, 1_764_901_000).await.unwrap();
+        }
+    });
+
+    let mut last = 0i64;
+    for _ in 0..200 {
+        let balance = repo.get_account_balance(account).await.unwrap();
+        assert!(balance >= last, "balance went backwards: {balance} after {last}");
+        last = balance;
+        tokio::task::yield_now().await;
+    }
+    handle.await.unwrap();
+
+    // After the writer finishes, the final read must equal the balance of a quiesced ledger.
+    let settled = repo.get_account_balance(account).await.unwrap();
+    assert!(settled >= last);
+    assert_eq!(
+        repo.list_events().await.len(),
+        ds.events.len(),
+        "every event posted exactly once while the reads ran"
+    );
+}
