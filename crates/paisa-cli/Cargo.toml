@@ -2,6 +2,12 @@
 name = "paisa-cli"
 version = "0.1.0"
 edition = "2021"
+description = "Command-line front end for the Paisa-rs ledger and reconciliation engine"
+license = "MIT"
+repository = "https://github.com/Tuhin-SnapD/paisa-rs"
+readme = "README.md"
+keywords = ["ledger", "reconciliation", "cli", "accounting", "fintech"]
+categories = ["command-line-utilities", "finance"]
 
 [[bin]]
 name = "paisa"
