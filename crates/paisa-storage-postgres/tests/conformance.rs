@@ -2,12 +2,11 @@
 //! PostgreSQL server, so the two adapters cannot drift apart without a test failing.
 //!
 //! The Postgres half needs a live server. Set `PAISA_TEST_DATABASE_URL` (default
-//! `postgres://paisa@127.0.0.1:55432/paisa`). These tests are `#[ignore]`d by default so a plain
-//! `cargo test` on a machine with no server still means something; when you ask for them they fail
-//! loudly rather than skipping:
+//! `postgres://paisa@127.0.0.1:55432/paisa`). CI runs them against a real server (the integration
+//! job in `.github/workflows/central-ci.yml` starts one). Locally:
 //!
 //! ```text
-//! cargo test -p paisa-storage-postgres --test conformance -- --ignored --test-threads=1
+//! cargo test -p paisa-storage-postgres --test conformance -- --test-threads=1
 //! ```
 
 use paisa_ingestion::SyntheticWorkloadGenerator;

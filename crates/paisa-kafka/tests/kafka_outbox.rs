@@ -1,11 +1,11 @@
 //! Outbox-to-Kafka tests against a real broker and a real Postgres.
 //!
-//! They are `#[ignore]`d by default so a plain `cargo test` on a machine with no broker still
-//! means something, and they fail loudly rather than skipping when you do ask for them. Start the
-//! services with /tmp/kafka/start.sh and /tmp/pgtest/start.sh, then run:
+//! CI runs them against real services (the integration job in `.github/workflows/central-ci.yml`
+//! starts Postgres and a broker). Locally, start the services with /tmp/kafka/start.sh and
+//! /tmp/pgtest/start.sh, then run:
 //!
 //! ```text
-//! cargo test -p paisa-kafka --test kafka_outbox -- --ignored --test-threads=1
+//! cargo test -p paisa-kafka --test kafka_outbox -- --test-threads=1
 //! ```
 
 use paisa_ingestion::SyntheticWorkloadGenerator;

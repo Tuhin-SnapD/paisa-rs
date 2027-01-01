@@ -37,3 +37,81 @@ jobs:
       codeql-language: ''
       trivy-fs-scan: true
       fail-on-critical: false
+
+  # The unit tests run in the reusable Rust CI job above, which has no services. This job runs the
+  # integration suites that need a real Postgres, a real broker and a real OTel collector, so they
+  # stop being #[ignore]d work that only happens on someone's laptop.
+  integration:
+    name: Integration (Postgres + Kafka + OTel)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: paisa
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: paisa
+        ports:
+        - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U paisa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redpanda:
+        image: redpandadata/redpanda:v24.2.7
+        ports:
+        - 9092:9092
+        options: >-
+          --health-cmd "rpk cluster health --exit-when-healthy"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+        command: >-
+          redpanda start --overprovisioned --smp 1 --memory 1G --reserve-memory 0M
+          --node-id 0 --check=false
+          --kafka-addr PLAINTEXT://0.0.0.0:9092
+          --advertise-kafka-addr PLAINTEXT://127.0.0.1:9092
+          --set redpanda.auto_create_topics_enabled=true
+    env:
+      PAISA_TEST_DATABASE_URL: postgres://paisa@127.0.0.1:55432/paisa
+      PAISA_TEST_KAFKA: 127.0.0.1:9092
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up Rust toolchain
+      uses: dtolnay/rust-toolchain@stable
+    - name: Cache Cargo artifacts
+      uses: Swatinem/rust-cache@v2
+    - name: Install the OTel collector (pinned)
+      env:
+        OTELCOL_VERSION: 0.111.0
+      run: |
+        set -euo pipefail
+        mkdir -p /tmp/otelcol
+        curl -fsSL -o /tmp/otelcol/otelcol.tar.gz \
+          "https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download/v${OTELCOL_VERSION}/otelcol-contrib_${OTELCOL_VERSION}_linux_amd64.tar.gz"
+        tar -xzf /tmp/otelcol/otelcol.tar.gz -C /tmp/otelcol otelcol-contrib
+        /tmp/otelcol/otelcol-contrib --version
+    - name: Write the collector config the OTel test reads
+      run: |
+        cat > /tmp/otelcol/config.yaml <<'YAML'
+        receivers:
+          otlp:
+            protocols:
+              grpc:
+                endpoint: 127.0.0.1:4317
+        exporters:
+          file:
+            path: /tmp/otel-out.json
+        service:
+          pipelines:
+            traces:
+              receivers: [otlp]
+              exporters: [file]
+          telemetry:
+            logs:
+              level: warn
+        YAML
+        cat /tmp/otelcol/config.yaml
+    - name: Integration tests
+      run: cargo test --workspace -- --ignored --test-threads=1
