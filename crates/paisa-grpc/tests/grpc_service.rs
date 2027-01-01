@@ -20,7 +20,9 @@ use tokio_stream::wrappers::TcpListenerStream;
 async fn serve() -> String {
     let store = StorageEngine::new();
     let service = LedgerService::new(store, Arc::new(MetricsRegistry::new()));
-    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind loopback");
+    let listener = TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind loopback");
     let addr = listener.local_addr().expect("local addr");
     let grpc = GrpcPaisa::new(service);
     tokio::spawn(async move {
@@ -52,7 +54,11 @@ fn event(key: &str) -> IngestEventRequest {
 async fn health_over_grpc_reports_the_ledger_state() {
     let url = serve().await;
     let mut client = PaisaEngineClient::connect(url).await.expect("connect");
-    let health = client.health(HealthRequest {}).await.expect("health").into_inner();
+    let health = client
+        .health(HealthRequest {})
+        .await
+        .expect("health")
+        .into_inner();
     assert_eq!(health.status, "HEALTHY");
     assert!(health.ledger_integrity_valid);
 }
@@ -62,14 +68,25 @@ async fn ingest_over_grpc_posts_once_and_reports_the_duplicate() {
     let url = serve().await;
     let mut client = PaisaEngineClient::connect(url).await.expect("connect");
 
-    let first = client.ingest_event(event("k-1")).await.expect("ingest").into_inner();
+    let first = client
+        .ingest_event(event("k-1"))
+        .await
+        .expect("ingest")
+        .into_inner();
     assert_eq!(first.outcome, "POSTED");
     assert!(!first.event_id.is_empty(), "event id comes back");
     assert!(!first.journal_id.is_empty(), "journal id comes back");
 
-    let second = client.ingest_event(event("k-1")).await.expect("re-ingest").into_inner();
+    let second = client
+        .ingest_event(event("k-1"))
+        .await
+        .expect("re-ingest")
+        .into_inner();
     assert_eq!(second.outcome, "DUPLICATE");
-    assert_eq!(second.event_id, first.event_id, "the duplicate points at the original");
+    assert_eq!(
+        second.event_id, first.event_id,
+        "the duplicate points at the original"
+    );
 }
 
 #[tokio::test]
@@ -90,7 +107,10 @@ async fn balance_after_ingest_is_readable_over_grpc() {
         .expect("balance")
         .into_inner();
     assert_eq!(balance.currency, "USD");
-    assert!(balance.balance_minor > 0, "clearing account holds the captured amount");
+    assert!(
+        balance.balance_minor > 0,
+        "clearing account holds the captured amount"
+    );
 }
 
 #[tokio::test]
@@ -109,7 +129,12 @@ async fn reconciliation_and_replay_run_over_grpc() {
     assert!(!report.run_id.is_empty());
 
     let replay = client
-        .run_replay(RunReplayRequest { scope_type: "FULL".to_string(), from_ts: 0, to_ts: 0, verify_determinism: true })
+        .run_replay(RunReplayRequest {
+            scope_type: "FULL".to_string(),
+            from_ts: 0,
+            to_ts: 0,
+            verify_determinism: true,
+        })
         .await
         .expect("replay")
         .into_inner();
