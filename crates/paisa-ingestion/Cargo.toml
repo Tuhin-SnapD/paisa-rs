@@ -1,11 +1,16 @@
 [package]
 name = "paisa-ingestion"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
+description = "Payment event and bank statement parsers: JSONL, CSV, MT940, with dead-letter isolation"
+license = "MIT"
+repository = "https://github.com/Tuhin-SnapD/paisa-rs"
+keywords = ["payments", "parsing", "csv", "mt940", "etl"]
+categories = ["parsing", "finance"]
 
 [dependencies]
-paisa-core = { path = "../paisa-core" }
-paisa-ledger = { path = "../paisa-ledger" }
+paisa-core = { version = "1.0.0", path = "../paisa-core" }
+paisa-ledger = { version = "1.0.0", path = "../paisa-ledger" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 csv = { workspace = true }
