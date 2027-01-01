@@ -1,6 +1,6 @@
 [package]
 name = "paisa-observability"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 description = "Metrics, tracing and OTLP span export for Paisa-rs"
 license = "MIT"
