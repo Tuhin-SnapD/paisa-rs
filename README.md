@@ -300,6 +300,25 @@ OpenTelemetry: set `OTEL_EXPORTER_OTLP_ENDPOINT` (for example `http://127.0.0.1:
 - [ ] **Phase 12 — Multi-Tenant Security & Rate Limiting (`paisa-api`)**: Add JWT/API-key auth middleware, strict tenant isolation across accounts/events/reconciliations, token-bucket rate limiting, and role-based approval gates for exception resolution and reversals.
 - [ ] **Phase 13 — Chaos, Crash-Recovery & Scale Verification**: Add concurrent duplicate storm tests, mid-transaction crash simulation for outbox/checkpoint recovery, multi-100k event Criterion throughput suites, and containerized deployment manifests.
 
+## Releasing
+
+The crates version together as a set. A tag `vX.Y.Z` publishes all eleven crates in the workspace
+at `X.Y.Z`, in dependency order, through `.github/workflows/release.yml`, which authenticates to
+crates.io with trusted publishing over OIDC — no API token is stored in the repository, in secrets
+or anywhere else.
+
+Two rules the workflow enforces, both strict:
+
+- if any of the eleven manifests disagrees with the tag, the job fails before publishing anything.
+  It does not publish the ones that happen to match, because a partial publish is how a set ends up
+  at mixed versions with the facade pointing at a version that does not exist yet;
+- a crate already on crates.io at that version is skipped, so re-running the tag after a partial
+  failure continues where it stopped.
+
+A push to `main` never publishes. The integration suites that need a live Postgres, Kafka or OTel
+collector are `#[ignore]`d, so a plain `cargo test` skips them; the integration job in
+`.github/workflows/central-ci.yml` provides those services and runs them on every push.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
