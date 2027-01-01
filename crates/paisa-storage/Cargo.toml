@@ -1,6 +1,6 @@
 [package]
 name = "paisa-storage"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 description = "In-memory ledger storage with atomic posting, durable idempotency records and a transactional outbox"
 license = "MIT"
