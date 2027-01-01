@@ -9,14 +9,14 @@ use axum::{
 use chrono::Utc;
 use paisa_core::*;
 use paisa_ingestion::{
-    parse_csv_bank_statement, parse_mt940_statement, RawPaymentPayload, SyntheticWorkloadGenerator,
+    RawPaymentPayload, SyntheticWorkloadGenerator,
 };
 use paisa_observability::{ComponentHealth, HealthReport, MetricsRegistry};
 use paisa_reconciliation::{
-    ExceptionStatus, ReconciliationConfig, ReconciliationEngine, ReconciliationException,
+    ExceptionStatus, ReconciliationEngine, ReconciliationException,
     ReconciliationReport,
 };
-use paisa_replay::{ReplayConfig, ReplayEngine, ReplayReport, ReplayScope};
+use paisa_replay::{ReplayEngine, ReplayReport, ReplayScope};
 use paisa_storage::{IngestOutcome, StorageEngine, StorageError};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -32,6 +32,8 @@ pub struct AppState {
     pub store: Arc<RwLock<StorageEngine>>,
     pub metrics: Arc<MetricsRegistry>,
     pub seeded_demo: bool,
+    /// The same operations the gRPC service calls. Handlers delegate here instead of reimplementing.
+    pub service: paisa_service::LedgerService,
 }
 
 impl AppState {
@@ -44,11 +46,9 @@ impl AppState {
         } else {
             false
         };
-        Self {
-            store: Arc::new(RwLock::new(store)),
-            metrics,
-            seeded_demo,
-        }
+        let store = Arc::new(RwLock::new(store));
+        let service = paisa_service::LedgerService::from_parts(store.clone(), metrics.clone());
+        Self { store, metrics, seeded_demo, service }
     }
 }
 
@@ -214,6 +214,19 @@ impl IntoResponse for ApiError {
     }
 }
 
+impl From<paisa_service::ServiceError> for ApiError {
+    fn from(err: paisa_service::ServiceError) -> Self {
+        use paisa_service::ServiceError as E;
+        match err {
+            E::NotFound(m) => ApiError::not_found(m),
+            E::BadRequest(m) => ApiError::bad_request(m),
+            E::Conflict(m) => ApiError::conflict(m),
+            E::Internal(m) => ApiError::internal(m),
+            E::Core(e) => ApiError::bad_request(e.to_string()),
+        }
+    }
+}
+
 pub fn build_router(state: AppState) -> Router {
     let metrics_state = state.clone();
     Router::new()
@@ -291,42 +304,18 @@ async fn observability_middleware(
 }
 
 async fn get_health(State(state): State<AppState>) -> Json<HealthReport> {
-    let store = state.store.read().await;
-    let integrity = store.ledger.verify_integrity();
-    let snap = state.metrics.snapshot();
-
+    let summary = state.service.health().await;
     Json(HealthReport {
-        status: if integrity.valid {
-            "HEALTHY".to_string()
-        } else {
-            "DEGRADED".to_string()
-        },
-        service: "paisa-rs".to_string(),
-        version: env!("CARGO_PKG_VERSION").to_string(),
-        ledger_integrity_valid: integrity.valid,
-        uptime_secs: snap.uptime_secs,
-        components: vec![
-            ComponentHealth {
-                name: "ledger-engine".to_string(),
-                status: if integrity.valid { "UP" } else { "DEGRADED" }.to_string(),
-                detail: format!("{} journals verified", integrity.journals_checked),
-            },
-            ComponentHealth {
-                name: "storage-outbox".to_string(),
-                status: "UP".to_string(),
-                detail: format!("{} outbox records", store.outbox.len()),
-            },
-            ComponentHealth {
-                name: "event-bus".to_string(),
-                status: "UP".to_string(),
-                detail: format!("{} topics active", store.event_bus.topics.len()),
-            },
-            ComponentHealth {
-                name: "reconciliation-engine".to_string(),
-                status: "UP".to_string(),
-                detail: format!("{} runs recorded", store.reconciliation_runs.len()),
-            },
-        ],
+        status: summary.status,
+        service: summary.service,
+        version: summary.version,
+        ledger_integrity_valid: summary.ledger_integrity_valid,
+        uptime_secs: summary.uptime_secs,
+        components: summary
+            .components
+            .into_iter()
+            .map(|c| ComponentHealth { name: c.name, status: c.status, detail: c.detail })
+            .collect(),
     })
 }
 
@@ -440,44 +429,13 @@ async fn post_events(
         IngestEventRequest::Batch { events } => events,
     };
     let now_ts = Utc::now().timestamp();
-    let mut store = state.store.write().await;
-    let mut accepted = 0usize;
-    let mut duplicates = 0usize;
-    let mut outcomes = Vec::new();
-
-    for raw in items {
-        let ev = raw.normalize(now_ts)?;
-        let outcome = store.ingest_and_post_event(ev, now_ts)?;
-        match outcome {
-            IngestOutcome::Posted { .. } => {
-                accepted += 1;
-                state
-                    .metrics
-                    .events_ingested_total
-                    .fetch_add(1, Ordering::Relaxed);
-                state
-                    .metrics
-                    .journals_posted_total
-                    .fetch_add(1, Ordering::Relaxed);
-            }
-            IngestOutcome::Duplicate { .. } => {
-                duplicates += 1;
-                state
-                    .metrics
-                    .events_duplicated_total
-                    .fetch_add(1, Ordering::Relaxed);
-            }
-        }
-        outcomes.push(outcome);
-    }
-    let _ = store.flush_outbox(now_ts);
-
+    let summary = state.service.ingest_events(items, now_ts).await?;
     Ok((
         StatusCode::CREATED,
         Json(IngestEventsResponse {
-            accepted,
-            duplicates,
-            outcomes,
+            accepted: summary.accepted,
+            duplicates: summary.duplicates,
+            outcomes: summary.outcomes,
         }),
     ))
 }
@@ -567,28 +525,13 @@ async fn post_statements(
     State(state): State<AppState>,
     Json(req): Json<IngestStatementRequest>,
 ) -> Result<(StatusCode, Json<IngestStatementResponse>), ApiError> {
-    let lines = match req.format.to_ascii_lowercase().as_str() {
-        "csv" => parse_csv_bank_statement(&req.payload, &req.source)
-            .map_err(|e| ApiError::bad_request(e.to_string()))?,
-        "mt940" => parse_mt940_statement(&req.payload, &req.source)
-            .map_err(|e| ApiError::bad_request(e.to_string()))?,
-        "json" => serde_json::from_str::<Vec<BankStatementLine>>(&req.payload)
-            .map_err(|e| ApiError::bad_request(e.to_string()))?,
-        other => {
-            return Err(ApiError::bad_request(format!(
-                "unsupported statement format: {other}"
-            )))
-        }
-    };
-    let parsed = lines.len();
-    let mut store = state.store.write().await;
-    let added = store.add_bank_lines(lines);
+    let (lines_parsed, lines_added) = state
+        .service
+        .ingest_statement(&req.format, &req.payload, &req.source)
+        .await?;
     Ok((
         StatusCode::CREATED,
-        Json(IngestStatementResponse {
-            lines_parsed: parsed,
-            lines_added: added,
-        }),
+        Json(IngestStatementResponse { lines_parsed, lines_added }),
     ))
 }
 
@@ -612,54 +555,17 @@ async fn post_reconcile(
     req: Option<Json<RunReconcileRequest>>,
 ) -> Result<(StatusCode, Json<ReconciliationReport>), ApiError> {
     let params = req.map(|r| r.0).unwrap_or_default();
-    let mut cfg = ReconciliationConfig::default();
-    if let Some(t) = params.timestamp_tolerance_secs {
-        cfg.timestamp_tolerance_secs = t;
-    }
-    if let Some(f) = params.fee_tolerance_minor {
-        cfg.fee_tolerance_minor = f;
-    }
-    if let Some(d) = params.max_fuzzy_distance {
-        cfg.max_fuzzy_distance = d;
-    }
-
-    let now_ts = Utc::now().timestamp();
-    let run_id = ReconciliationId::new();
-    let mut store = state.store.write().await;
-    let engine = ReconciliationEngine::new(cfg);
-    let report = engine.reconcile(
-        &store.events,
-        &store.bank_lines,
-        &store.ledger,
-        run_id,
-        now_ts,
-    );
-
-    for exc in &report.exceptions {
-        let already = store
-            .exceptions
-            .iter()
-            .filter_map(|v| serde_json::from_value::<ReconciliationException>(v.clone()).ok())
-            .any(|existing| existing.id == exc.id);
-        if !already {
-            store
-                .exceptions
-                .push(serde_json::to_value(exc).map_err(|e| ApiError::internal(e.to_string()))?);
-        }
-    }
-    store
-        .reconciliation_runs
-        .push(serde_json::to_value(&report).map_err(|e| ApiError::internal(e.to_string()))?);
-
-    state
-        .metrics
-        .reconciliation_runs_total
-        .fetch_add(1, Ordering::Relaxed);
-    state.metrics.reconciliation_exceptions_open.store(
-        count_open_exceptions(&store.exceptions) as u64,
-        Ordering::Relaxed,
-    );
-
+    let report = state
+        .service
+        .run_reconciliation(
+            paisa_service::ReconcileParams {
+                timestamp_tolerance_secs: params.timestamp_tolerance_secs,
+                fee_tolerance_minor: params.fee_tolerance_minor,
+                max_fuzzy_distance: params.max_fuzzy_distance,
+            },
+            Utc::now().timestamp(),
+        )
+        .await?;
     Ok((StatusCode::CREATED, Json(report)))
 }
 
@@ -677,15 +583,7 @@ async fn get_reconcile_run(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Json<ReconciliationReport>, ApiError> {
-    let target: ReconciliationId = id.parse()?;
-    let store = state.store.read().await;
-    store
-        .reconciliation_runs
-        .iter()
-        .filter_map(|v| serde_json::from_value::<ReconciliationReport>(v.clone()).ok())
-        .find(|r| r.run_id == target)
-        .map(Json)
-        .ok_or_else(|| ApiError::not_found(format!("reconciliation run {id} not found")))
+    Ok(Json(state.service.get_reconciliation(&id).await?))
 }
 
 #[derive(Serialize)]
@@ -769,26 +667,15 @@ async fn get_account_balance(
     Path(id): Path<String>,
     Query(q): Query<BalanceQuery>,
 ) -> Result<Json<AccountBalanceResponse>, ApiError> {
-    let acc_id: AccountId = id.parse()?;
-    let store = state.store.read().await;
-    let acc = store
-        .ledger
-        .accounts
-        .get(&acc_id)
-        .ok_or(CoreError::AccountNotFound(acc_id))?;
-    let currency = match q.currency {
-        Some(ref c) => c.parse()?,
-        None => acc.currency,
-    };
-    let balance_minor = match q.as_of {
-        Some(ts) => store.ledger.balance_at(&acc_id, currency, ts)?,
-        None => store.ledger.balance_in(&acc_id, currency)?,
-    };
+    let out = state
+        .service
+        .account_balance(&id, q.currency.as_deref(), q.as_of)
+        .await?;
     Ok(Json(AccountBalanceResponse {
-        account_id: acc_id,
-        currency,
-        balance_minor,
-        as_of_ts: q.as_of,
+        account_id: out.account_id,
+        currency: out.currency,
+        balance_minor: out.balance_minor,
+        as_of_ts: out.as_of_ts,
     }))
 }
 
@@ -851,52 +738,19 @@ async fn post_replay(
     req: Option<Json<RunReplayRequest>>,
 ) -> Result<(StatusCode, Json<ReplayReport>), ApiError> {
     let params = req.map(|r| r.0).unwrap_or_default();
-    let now_ts = Utc::now().timestamp();
-    let replay_id = ReplayId::new();
-    let engine = ReplayEngine::new(ReplayConfig::default());
-
-    let mut store = state.store.write().await;
-    let scope = match (params.from_ts, params.to_ts) {
-        (Some(f), Some(t)) => ReplayScope::DateRange {
-            from_ts: f,
-            to_ts: t,
-        },
-        _ => ReplayScope::Full,
-    };
-    let label = params
-        .source_label
-        .unwrap_or_else(|| "active-event-log".to_string());
-
-    let report = if let Some(jsonl) = params.jsonl_payload {
-        engine.replay_jsonl(replay_id, label, scope, &jsonl, Some(&store.ledger), now_ts)
-    } else if let Some(cp) = params.checkpoint_index {
-        engine.replay_from_checkpoint(
-            replay_id,
-            label,
-            &store.events,
-            cp,
-            Some(&store.ledger),
-            now_ts,
+    let report = state
+        .service
+        .run_replay(
+            paisa_service::ReplayParams {
+                source_label: params.source_label,
+                from_ts: params.from_ts,
+                to_ts: params.to_ts,
+                jsonl_payload: params.jsonl_payload,
+                checkpoint_index: params.checkpoint_index,
+            },
+            Utc::now().timestamp(),
         )
-    } else {
-        engine.replay_events(
-            replay_id,
-            label,
-            scope,
-            &store.events,
-            Some(&store.ledger),
-            now_ts,
-        )
-    };
-
-    store
-        .replay_runs
-        .push(serde_json::to_value(&report).map_err(|e| ApiError::internal(e.to_string()))?);
-    state
-        .metrics
-        .replay_runs_total
-        .fetch_add(1, Ordering::Relaxed);
-
+        .await?;
     Ok((StatusCode::CREATED, Json(report)))
 }
 
@@ -965,36 +819,10 @@ async fn resolve_exception(
     Path(id): Path<String>,
     Json(req): Json<ResolveExceptionRequest>,
 ) -> Result<Json<ReconciliationException>, ApiError> {
-    let exc_id: ExceptionId = id.parse()?;
-    let now_ts = Utc::now().timestamp();
-    let mut store = state.store.write().await;
-
-    let mut typed: Vec<ReconciliationException> = store
-        .exceptions
-        .iter()
-        .filter_map(|v| serde_json::from_value::<ReconciliationException>(v.clone()).ok())
-        .collect();
-
-    let updated = ReconciliationEngine::resolve_exception(
-        &mut typed,
-        exc_id,
-        req.resolved_by,
-        req.note,
-        req.ignore,
-        now_ts,
-    )
-    .map_err(|e| ApiError::bad_request(e.to_string()))?;
-
-    store.exceptions = typed
-        .into_iter()
-        .filter_map(|e| serde_json::to_value(e).ok())
-        .collect();
-
-    state.metrics.reconciliation_exceptions_open.store(
-        count_open_exceptions(&store.exceptions) as u64,
-        Ordering::Relaxed,
-    );
-
+    let updated = state
+        .service
+        .resolve_exception(&id, req.resolved_by, req.note, req.ignore, Utc::now().timestamp())
+        .await?;
     Ok(Json(updated))
 }
 
