@@ -27,13 +27,23 @@ pub struct KafkaBus {
 
 impl KafkaBus {
     pub async fn connect(brokers: &[String], topic: &str) -> Result<Self, StorageError> {
-        let client = ClientBuilder::new(brokers.to_vec()).build().await.map_err(backend)?;
-        Ok(Self { client, topic: topic.to_string() })
+        let client = ClientBuilder::new(brokers.to_vec())
+            .build()
+            .await
+            .map_err(backend)?;
+        Ok(Self {
+            client,
+            topic: topic.to_string(),
+        })
     }
 
     /// Creates the topic if the broker does not have it. A topic that already exists is fine; any
     /// other failure surfaces when a partition client is opened.
-    pub async fn ensure_topic(&self, partitions: i32, replication: i16) -> Result<(), StorageError> {
+    pub async fn ensure_topic(
+        &self,
+        partitions: i32,
+        replication: i16,
+    ) -> Result<(), StorageError> {
         let controller = self.client.controller_client().map_err(backend)?;
         let _ = controller
             .create_topic(self.topic.clone(), partitions, replication, 5_000)
