@@ -1,10 +1,15 @@
 [package]
 name = "paisa-ledger"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
+description = "Double-entry posting engine with multi-currency balances, reversals and SHA-256 state hashing"
+license = "MIT"
+repository = "https://github.com/Tuhin-SnapD/paisa-rs"
+keywords = ["ledger", "double-entry", "accounting", "invariants"]
+categories = ["finance", "data-structures"]
 
 [dependencies]
-paisa-core = { path = "../paisa-core" }
+paisa-core = { version = "1.0.0", path = "../paisa-core" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
