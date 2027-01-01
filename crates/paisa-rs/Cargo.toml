@@ -1,6 +1,6 @@
 [package]
 name = "paisa-rs"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
 description = "A double-entry ledger and three-way reconciliation engine in Rust, with deterministic replay"
 license = "MIT"
@@ -18,12 +18,12 @@ name = "paisa"
 path = "src/main.rs"
 
 [dependencies]
-paisa-core = { version = "0.1.0", path = "../paisa-core" }
-paisa-ledger = { version = "0.1.0", path = "../paisa-ledger" }
-paisa-ingestion = { version = "0.1.0", path = "../paisa-ingestion" }
-paisa-storage = { version = "0.1.0", path = "../paisa-storage" }
-paisa-reconciliation = { version = "0.1.0", path = "../paisa-reconciliation" }
-paisa-replay = { version = "0.1.0", path = "../paisa-replay" }
-paisa-observability = { version = "0.1.0", path = "../paisa-observability" }
-paisa-cli = { version = "0.1.0", path = "../paisa-cli" }
+paisa-core = { version = "1.0.0", path = "../paisa-core" }
+paisa-ledger = { version = "1.0.0", path = "../paisa-ledger" }
+paisa-ingestion = { version = "1.0.0", path = "../paisa-ingestion" }
+paisa-storage = { version = "1.0.0", path = "../paisa-storage" }
+paisa-reconciliation = { version = "1.0.0", path = "../paisa-reconciliation" }
+paisa-replay = { version = "1.0.0", path = "../paisa-replay" }
+paisa-observability = { version = "1.0.0", path = "../paisa-observability" }
+paisa-cli = { version = "1.0.0", path = "../paisa-cli" }
 tokio = { workspace = true }
