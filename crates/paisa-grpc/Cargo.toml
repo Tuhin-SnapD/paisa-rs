@@ -1,0 +1,26 @@
+[package]
+name = "paisa-grpc"
+version = "0.1.0"
+edition = "2021"
+description = "gRPC service for the Paisa-rs ledger, generated from proto/paisa.proto"
+license = "MIT"
+repository = "https://github.com/Tuhin-SnapD/paisa-rs"
+
+[dependencies]
+tonic = "0.12"
+prost = "0.13"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "net"] }
+paisa-service = { path = "../paisa-service" }
+paisa-core = { path = "../paisa-core" }
+paisa-ingestion = { path = "../paisa-ingestion" }
+paisa-storage = { path = "../paisa-storage" }
+paisa-observability = { path = "../paisa-observability" }
+serde_json = "1"
+chrono = "0.4"
+
+[build-dependencies]
+tonic-build = "0.12"
+protoc-bin-vendored = "3"
+
+[dev-dependencies]
+tokio-stream = { version = "0.1", features = ["net"] }
