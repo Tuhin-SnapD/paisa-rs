@@ -303,31 +303,34 @@ impl LedgerRepository for PgRepository {
     }
 
     async fn get_account_balance(&self, id: AccountId) -> Result<i64, StorageError> {
-        let account: Option<(String,)> = sqlx::query_as("SELECT account_type FROM accounts WHERE id = $1")
-            .bind(id.0)
-            .fetch_optional(&self.pool)
-            .await
-            .map_err(backend)?;
-        let Some((account_type,)) = account else {
-            return Err(StorageError::NotFound(format!("account {id}")));
-        };
+        // One statement, one snapshot: the account and its entries are read together, so a posting
+        // that commits while this runs cannot produce a balance that never existed, and a missing
+        // account is a missing row rather than a separate existence check that could race a delete.
         let row = sqlx::query(
             "SELECT
-                 COALESCE(SUM(CASE side WHEN 'debit' THEN amount_minor ELSE 0 END), 0)::bigint AS debits,
-                 COALESCE(SUM(CASE side WHEN 'credit' THEN amount_minor ELSE 0 END), 0)::bigint AS credits
-             FROM journal_entries WHERE account_id = $1",
+                 a.account_type,
+                 COALESCE(SUM(CASE e.side WHEN 'debit' THEN e.amount_minor ELSE 0 END), 0)::bigint AS debits,
+                 COALESCE(SUM(CASE e.side WHEN 'credit' THEN e.amount_minor ELSE 0 END), 0)::bigint AS credits
+             FROM accounts a
+             LEFT JOIN journal_entries e ON e.account_id = a.id
+             WHERE a.id = $1
+             GROUP BY a.account_type",
         )
         .bind(id.0)
-        .fetch_one(&self.pool)
+        .fetch_optional(&self.pool)
         .await
         .map_err(backend)?;
+
+        let Some(row) = row else {
+            return Err(StorageError::NotFound(format!("account {id}")));
+        };
+        let account_type: String = row.get("account_type");
         let debits: i64 = row.get("debits");
         let credits: i64 = row.get("credits");
         // The in-memory ledger reports a debit-normal balance for assets and expenses, and a
         // credit-normal balance for liabilities, equity and revenue. Match it exactly.
         let debit_normal = matches!(account_type.as_str(), "asset" | "expense");
-        let balance = if debit_normal { debits - credits } else { credits - debits };
-        Ok(balance)
+        Ok(if debit_normal { debits - credits } else { credits - debits })
     }
 }
 
