@@ -174,6 +174,8 @@ impl LedgerService {
         items: Vec<RawPaymentPayload>,
         now_ts: i64,
     ) -> Result<IngestSummary, ServiceError> {
+        let mut span = paisa_observability::otlp::start_span("paisa.ingest_events");
+        paisa_observability::otlp::record(&mut span, "paisa.batch_size", items.len().to_string());
         let mut store = self.store.write().await;
         let mut accepted = 0usize;
         let mut duplicates = 0usize;
@@ -195,6 +197,8 @@ impl LedgerService {
             outcomes.push(outcome);
         }
         let _ = store.flush_outbox(now_ts);
+        paisa_observability::otlp::record(&mut span, "paisa.accepted", accepted.to_string());
+        paisa_observability::otlp::record(&mut span, "paisa.duplicates", duplicates.to_string());
         Ok(IngestSummary { accepted, duplicates, outcomes })
     }
 
@@ -229,6 +233,7 @@ impl LedgerService {
         params: ReconcileParams,
         now_ts: i64,
     ) -> Result<ReconciliationReport, ServiceError> {
+        let mut span = paisa_observability::otlp::start_span("paisa.run_reconciliation");
         let mut cfg = ReconciliationConfig::default();
         if let Some(t) = params.timestamp_tolerance_secs {
             cfg.timestamp_tolerance_secs = t;
@@ -258,6 +263,7 @@ impl LedgerService {
         store.reconciliation_runs.push(
             serde_json::to_value(&report).map_err(|e| ServiceError::Internal(e.to_string()))?,
         );
+        paisa_observability::otlp::record(&mut span, "paisa.matched", report.matched_count.to_string());
         self.metrics.reconciliation_runs_total.fetch_add(1, Ordering::Relaxed);
         self.metrics
             .reconciliation_exceptions_open
@@ -305,6 +311,7 @@ impl LedgerService {
         params: ReplayParams,
         now_ts: i64,
     ) -> Result<ReplayReport, ServiceError> {
+        let mut span = paisa_observability::otlp::start_span("paisa.run_replay");
         let replay_id = ReplayId::new();
         let engine = ReplayEngine::new(ReplayConfig::default());
         let mut store = self.store.write().await;
@@ -323,6 +330,7 @@ impl LedgerService {
         store.replay_runs.push(
             serde_json::to_value(&report).map_err(|e| ServiceError::Internal(e.to_string()))?,
         );
+        paisa_observability::otlp::record(&mut span, "paisa.deterministic", report.deterministic.to_string());
         self.metrics.replay_runs_total.fetch_add(1, Ordering::Relaxed);
         Ok(report)
     }
