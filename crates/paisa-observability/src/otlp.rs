@@ -4,7 +4,7 @@
 //! endpoint configured the process keeps its counters and its tracing subscriber and exports
 //! nothing, which is what every test that does not start a collector relies on.
 
-use opentelemetry::trace::{Span, Tracer, TracerProvider as _};
+use opentelemetry::trace::{Span, Tracer};
 use opentelemetry::KeyValue;
 use opentelemetry_otlp::WithExportConfig;
 use opentelemetry_sdk::trace::TracerProvider;
