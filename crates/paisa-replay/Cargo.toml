@@ -1,11 +1,16 @@
 [package]
 name = "paisa-replay"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
+description = "Deterministic replay of an event log into a shadow ledger, with state hash verification"
+license = "MIT"
+repository = "https://github.com/Tuhin-SnapD/paisa-rs"
+keywords = ["replay", "determinism", "ledger", "audit"]
+categories = ["finance"]
 
 [dependencies]
-paisa-core = { path = "../paisa-core" }
-paisa-ledger = { path = "../paisa-ledger" }
-paisa-ingestion = { path = "../paisa-ingestion" }
+paisa-core = { version = "1.0.0", path = "../paisa-core" }
+paisa-ledger = { version = "1.0.0", path = "../paisa-ledger" }
+paisa-ingestion = { version = "1.0.0", path = "../paisa-ingestion" }
 serde = { workspace = true }
 thiserror = { workspace = true }
