@@ -1,6 +1,6 @@
 [package]
 name = "paisa-service"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 description = "Transport-independent operations for the Paisa-rs ledger, shared by the REST API and gRPC"
 license = "MIT"
