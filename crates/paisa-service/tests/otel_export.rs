@@ -4,6 +4,12 @@
 //! The collector is a user-space binary (otelcol-contrib) started here with a config whose only
 //! exporter is `file`, so the assertion is on the span that actually crossed the wire, not on a
 //! mock exporter's in-process buffer. If the binary is missing the test fails and says so.
+//!
+//! It needs that binary on disk, so it is `#[ignore]`d by default and run on demand:
+//!
+//! ```text
+//! cargo test -p paisa-service --test otel_export -- --ignored
+//! ```
 
 use paisa_observability::otlp;
 use paisa_observability::MetricsRegistry;
