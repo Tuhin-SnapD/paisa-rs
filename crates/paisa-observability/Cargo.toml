@@ -1,7 +1,12 @@
 [package]
 name = "paisa-observability"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
+description = "Metrics, tracing and OTLP span export for Paisa-rs"
+license = "MIT"
+repository = "https://github.com/Tuhin-SnapD/paisa-rs"
+keywords = ["metrics", "tracing", "opentelemetry", "observability"]
+categories = ["development-tools::debugging", "finance"]
 
 [dependencies]
 serde = { workspace = true }
