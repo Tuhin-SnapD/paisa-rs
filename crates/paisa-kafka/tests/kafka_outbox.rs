@@ -52,6 +52,7 @@ async fn bus() -> KafkaBus {
 }
 
 #[tokio::test]
+#[ignore = "needs a live Kafka broker and Postgres; run with --ignored"]
 async fn outbox_rows_reach_the_broker_and_leave_the_queue() {
     let repo = fresh_repo().await;
     let bus = bus().await;
@@ -98,6 +99,7 @@ async fn outbox_rows_reach_the_broker_and_leave_the_queue() {
 }
 
 #[tokio::test]
+#[ignore = "needs a live Kafka broker and Postgres; run with --ignored"]
 async fn a_crash_before_publish_leaves_the_row_pending_and_the_next_drain_delivers_it() {
     let repo = fresh_repo().await;
     let bus = bus().await;
@@ -128,6 +130,7 @@ async fn a_crash_before_publish_leaves_the_row_pending_and_the_next_drain_delive
 }
 
 #[tokio::test]
+#[ignore = "needs a live Kafka broker and Postgres; run with --ignored"]
 async fn draining_twice_does_not_duplicate_delivery() {
     let repo = fresh_repo().await;
     let bus = bus().await;
