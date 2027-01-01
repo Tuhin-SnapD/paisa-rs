@@ -42,7 +42,10 @@ pub fn init_otlp(endpoint: &str, service_name: &str) -> Result<OtlpGuard, String
 }
 
 fn resource(service_name: &str) -> Resource {
-    Resource::new(vec![KeyValue::new("service.name", service_name.to_string())])
+    Resource::new(vec![KeyValue::new(
+        "service.name",
+        service_name.to_string(),
+    )])
 }
 
 /// Exports spans immediately on span end instead of batching. Used by tests, where a 5 s batch
