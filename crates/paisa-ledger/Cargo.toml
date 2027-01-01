@@ -1,6 +1,6 @@
 [package]
 name = "paisa-ledger"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 description = "Double-entry posting engine with multi-currency balances, reversals and SHA-256 state hashing"
 license = "MIT"
