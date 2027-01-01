@@ -68,6 +68,7 @@ fn event(key: &str) -> paisa_ingestion::RawPaymentPayload {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs otelcol-contrib at /tmp/otelcol/otelcol-contrib; run with --ignored"]
 async fn service_spans_reach_a_real_collector() {
     let mut collector = start_collector();
     assert!(
