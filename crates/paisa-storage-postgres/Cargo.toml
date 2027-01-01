@@ -1,0 +1,19 @@
+[package]
+name = "paisa-storage-postgres"
+version = "0.1.0"
+edition = "2021"
+description = "PostgreSQL storage adapter for the Paisa-rs ledger and reconciliation engine"
+license = "MIT"
+repository = "https://github.com/Tuhin-SnapD/paisa-rs"
+readme = "README.md"
+
+[dependencies]
+paisa-core = { path = "../paisa-core" }
+paisa-storage = { path = "../paisa-storage" }
+paisa-ingestion = { path = "../paisa-ingestion" }
+paisa-ledger = { path = "../paisa-ledger" }
+async-trait = "0.1"
+serde_json = "1"
+uuid = { version = "1", features = ["v4", "v5", "serde"] }
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "json"] }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync"] }
