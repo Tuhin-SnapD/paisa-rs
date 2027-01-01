@@ -5,8 +5,8 @@
 //! Business logic lives here once, so the two transports cannot drift apart.
 
 use paisa_core::{
-    Account, AccountId, BankStatementLine, CoreError, ExceptionId, JournalTransaction, PaymentEvent,
-    ReconciliationId, ReplayId,
+    Account, AccountId, BankStatementLine, CoreError, ExceptionId, JournalTransaction,
+    PaymentEvent, ReconciliationId, ReplayId,
 };
 use paisa_ingestion::{parse_csv_bank_statement, parse_mt940_statement, RawPaymentPayload};
 use paisa_observability::{MetricsRegistry, MetricsSnapshot};
@@ -117,15 +117,15 @@ pub struct LedgerService {
 
 impl LedgerService {
     pub fn new(store: StorageEngine, metrics: Arc<MetricsRegistry>) -> Self {
-        Self { store: Arc::new(RwLock::new(store)), metrics }
+        Self {
+            store: Arc::new(RwLock::new(store)),
+            metrics,
+        }
     }
 
     /// Shares an existing store and metrics registry with the caller, so a transport that already
     /// owns them does not end up with two copies of the state.
-    pub fn from_parts(
-        store: Arc<RwLock<StorageEngine>>,
-        metrics: Arc<MetricsRegistry>,
-    ) -> Self {
+    pub fn from_parts(store: Arc<RwLock<StorageEngine>>, metrics: Arc<MetricsRegistry>) -> Self {
         Self { store, metrics }
     }
 
@@ -134,7 +134,12 @@ impl LedgerService {
         let integrity = store.ledger.verify_integrity();
         let snap = self.metrics.snapshot();
         HealthSummary {
-            status: if integrity.valid { "HEALTHY" } else { "DEGRADED" }.to_string(),
+            status: if integrity.valid {
+                "HEALTHY"
+            } else {
+                "DEGRADED"
+            }
+            .to_string(),
             service: "paisa-rs".to_string(),
             version: env!("CARGO_PKG_VERSION").to_string(),
             ledger_integrity_valid: integrity.valid,
@@ -186,12 +191,18 @@ impl LedgerService {
             match outcome {
                 IngestOutcome::Posted { .. } => {
                     accepted += 1;
-                    self.metrics.events_ingested_total.fetch_add(1, Ordering::Relaxed);
-                    self.metrics.journals_posted_total.fetch_add(1, Ordering::Relaxed);
+                    self.metrics
+                        .events_ingested_total
+                        .fetch_add(1, Ordering::Relaxed);
+                    self.metrics
+                        .journals_posted_total
+                        .fetch_add(1, Ordering::Relaxed);
                 }
                 IngestOutcome::Duplicate { .. } => {
                     duplicates += 1;
-                    self.metrics.events_duplicated_total.fetch_add(1, Ordering::Relaxed);
+                    self.metrics
+                        .events_duplicated_total
+                        .fetch_add(1, Ordering::Relaxed);
                 }
             }
             outcomes.push(outcome);
@@ -199,7 +210,11 @@ impl LedgerService {
         let _ = store.flush_outbox(now_ts);
         paisa_observability::otlp::record(&mut span, "paisa.accepted", accepted.to_string());
         paisa_observability::otlp::record(&mut span, "paisa.duplicates", duplicates.to_string());
-        Ok(IngestSummary { accepted, duplicates, outcomes })
+        Ok(IngestSummary {
+            accepted,
+            duplicates,
+            outcomes,
+        })
     }
 
     /// Parses a bank statement in csv, mt940 or json and adds its lines. Returns (parsed, added).
@@ -247,7 +262,13 @@ impl LedgerService {
         let run_id = ReconciliationId::new();
         let mut store = self.store.write().await;
         let engine = ReconciliationEngine::new(cfg);
-        let report = engine.reconcile(&store.events, &store.bank_lines, &store.ledger, run_id, now_ts);
+        let report = engine.reconcile(
+            &store.events,
+            &store.bank_lines,
+            &store.ledger,
+            run_id,
+            now_ts,
+        );
         for exc in &report.exceptions {
             let already = store
                 .exceptions
@@ -263,11 +284,18 @@ impl LedgerService {
         store.reconciliation_runs.push(
             serde_json::to_value(&report).map_err(|e| ServiceError::Internal(e.to_string()))?,
         );
-        paisa_observability::otlp::record(&mut span, "paisa.matched", report.matched_count.to_string());
-        self.metrics.reconciliation_runs_total.fetch_add(1, Ordering::Relaxed);
+        paisa_observability::otlp::record(
+            &mut span,
+            "paisa.matched",
+            report.matched_count.to_string(),
+        );
         self.metrics
-            .reconciliation_exceptions_open
-            .store(count_open_exceptions(&store.exceptions) as u64, Ordering::Relaxed);
+            .reconciliation_runs_total
+            .fetch_add(1, Ordering::Relaxed);
+        self.metrics.reconciliation_exceptions_open.store(
+            count_open_exceptions(&store.exceptions) as u64,
+            Ordering::Relaxed,
+        );
         Ok(report)
     }
 
@@ -303,7 +331,12 @@ impl LedgerService {
             Some(ts) => store.ledger.balance_at(&acc_id, currency, ts)?,
             None => store.ledger.balance_in(&acc_id, currency)?,
         };
-        Ok(AccountBalance { account_id: acc_id, currency, balance_minor, as_of_ts: as_of })
+        Ok(AccountBalance {
+            account_id: acc_id,
+            currency,
+            balance_minor,
+            as_of_ts: as_of,
+        })
     }
 
     pub async fn run_replay(
@@ -316,22 +349,47 @@ impl LedgerService {
         let engine = ReplayEngine::new(ReplayConfig::default());
         let mut store = self.store.write().await;
         let scope = match (params.from_ts, params.to_ts) {
-            (Some(f), Some(t)) => ReplayScope::DateRange { from_ts: f, to_ts: t },
+            (Some(f), Some(t)) => ReplayScope::DateRange {
+                from_ts: f,
+                to_ts: t,
+            },
             _ => ReplayScope::Full,
         };
-        let label = params.source_label.unwrap_or_else(|| "active-event-log".to_string());
+        let label = params
+            .source_label
+            .unwrap_or_else(|| "active-event-log".to_string());
         let report = if let Some(jsonl) = params.jsonl_payload {
             engine.replay_jsonl(replay_id, label, scope, &jsonl, Some(&store.ledger), now_ts)
         } else if let Some(cp) = params.checkpoint_index {
-            engine.replay_from_checkpoint(replay_id, label, &store.events, cp, Some(&store.ledger), now_ts)
+            engine.replay_from_checkpoint(
+                replay_id,
+                label,
+                &store.events,
+                cp,
+                Some(&store.ledger),
+                now_ts,
+            )
         } else {
-            engine.replay_events(replay_id, label, scope, &store.events, Some(&store.ledger), now_ts)
+            engine.replay_events(
+                replay_id,
+                label,
+                scope,
+                &store.events,
+                Some(&store.ledger),
+                now_ts,
+            )
         };
         store.replay_runs.push(
             serde_json::to_value(&report).map_err(|e| ServiceError::Internal(e.to_string()))?,
         );
-        paisa_observability::otlp::record(&mut span, "paisa.deterministic", report.deterministic.to_string());
-        self.metrics.replay_runs_total.fetch_add(1, Ordering::Relaxed);
+        paisa_observability::otlp::record(
+            &mut span,
+            "paisa.deterministic",
+            report.deterministic.to_string(),
+        );
+        self.metrics
+            .replay_runs_total
+            .fetch_add(1, Ordering::Relaxed);
         Ok(report)
     }
 
@@ -343,8 +401,7 @@ impl LedgerService {
         ignore: bool,
         now_ts: i64,
     ) -> Result<ReconciliationException, ServiceError> {
-        let exc_id: ExceptionId =
-            id.parse().map_err(|e: CoreError| ServiceError::Core(e))?;
+        let exc_id: ExceptionId = id.parse().map_err(|e: CoreError| ServiceError::Core(e))?;
         let mut store = self.store.write().await;
         let mut typed: Vec<ReconciliationException> = store
             .exceptions
@@ -352,13 +409,22 @@ impl LedgerService {
             .filter_map(|v| serde_json::from_value::<ReconciliationException>(v.clone()).ok())
             .collect();
         let updated = ReconciliationEngine::resolve_exception(
-            &mut typed, exc_id, resolved_by, note, ignore, now_ts,
+            &mut typed,
+            exc_id,
+            resolved_by,
+            note,
+            ignore,
+            now_ts,
         )
         .map_err(|e| ServiceError::BadRequest(e.to_string()))?;
-        store.exceptions = typed.into_iter().filter_map(|e| serde_json::to_value(e).ok()).collect();
-        self.metrics
-            .reconciliation_exceptions_open
-            .store(count_open_exceptions(&store.exceptions) as u64, Ordering::Relaxed);
+        store.exceptions = typed
+            .into_iter()
+            .filter_map(|e| serde_json::to_value(e).ok())
+            .collect();
+        self.metrics.reconciliation_exceptions_open.store(
+            count_open_exceptions(&store.exceptions) as u64,
+            Ordering::Relaxed,
+        );
         Ok(updated)
     }
 
@@ -371,7 +437,14 @@ impl LedgerService {
     }
 
     pub async fn list_accounts(&self) -> Vec<Account> {
-        self.store.read().await.ledger.accounts.values().cloned().collect()
+        self.store
+            .read()
+            .await
+            .ledger
+            .accounts
+            .values()
+            .cloned()
+            .collect()
     }
 
     pub async fn list_journals(&self) -> Vec<JournalTransaction> {
