@@ -1,6 +1,6 @@
 [package]
 name = "paisa-reconciliation"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 description = "Three-way reconciliation of gateway events, bank settlements and the ledger"
 license = "MIT"
