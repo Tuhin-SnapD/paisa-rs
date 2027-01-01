@@ -3,9 +3,12 @@
 //! This crate is the published entry point. It re-exports the workspace's library crates so that
 //! `use paisa::…` reaches them, and ships the `paisa` binary.
 //!
-//! **Status:** phases 1-7 of the project are built and run in memory against fixtures. PostgreSQL
-//! persistence, Kafka streaming, a gRPC server and OpenTelemetry export are designed, not
-//! implemented.
+//! **Status:** phases 1-7 are built and proven. PostgreSQL persistence, Kafka outbox streaming, a
+//! gRPC server and OpenTelemetry export are implemented and tested; the integration suites that
+//! need live services are `#[ignore]`d by default and run with `--ignored`.
+//!
+//! Types live where they are defined: `core` holds `Account`, `Money`, the ids and journal entries,
+//! and `ledger` holds `Ledger`.
 
 pub use paisa_core as core;
 pub use paisa_ingestion as ingestion;
