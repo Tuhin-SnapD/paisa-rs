@@ -1,6 +1,6 @@
 [package]
 name = "paisa-core"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 description = "Core money, journal and event types for a double-entry ledger and three-way reconciliation engine"
 license = "MIT"
