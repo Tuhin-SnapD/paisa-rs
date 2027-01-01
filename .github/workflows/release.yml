@@ -1,0 +1,95 @@
+name: release
+
+# Publishing is a tag and nothing else, and the crates version together as a set: a tag `vX.Y.Z`
+# publishes every crate in the workspace at X.Y.Z. There is no token anywhere — crates.io trusted
+# publishing hands the job a short-lived token over OIDC.
+#
+# Two guards, both strict:
+#   * if any of the eleven manifests disagrees with the tag, the job fails before publishing
+#     anything, rather than publishing the ones that happen to match;
+#   * a crate whose version is already on crates.io is skipped, so re-running a tag after a partial
+#     failure continues where it stopped instead of failing on "already exists".
+#
+# A push to main never publishes.
+on:
+  push:
+    tags:
+    - "v*"
+
+permissions:
+  contents: read
+
+env:
+  # Dependency order: a crate is published only after everything it depends on.
+  CRATES: paisa-core paisa-observability paisa-ledger paisa-ingestion paisa-reconciliation paisa-replay paisa-storage paisa-service paisa-api paisa-cli paisa-rs
+
+jobs:
+  check:
+    name: Check every manifest against the tag
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+    - uses: actions/checkout@v4
+    - name: Check the tag against all eleven manifests
+      id: check
+      run: |
+        set -euo pipefail
+        TAG="${GITHUB_REF_NAME}"
+        if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+          echo "::error::tag ${TAG} is not of the form vMAJOR.MINOR.PATCH"
+          exit 1
+        fi
+        VERSION="${TAG#v}"
+        FAILED=0
+        for CRATE in $CRATES; do
+          MANIFEST="crates/${CRATE}/Cargo.toml"
+          if [ ! -f "$MANIFEST" ]; then
+            echo "::error::no manifest at ${MANIFEST}"
+            FAILED=1
+            continue
+          fi
+          MANIFEST_VERSION=$(awk '/^\[package\]/{p=1;next} /^\[/{p=0} p && /^version[[:space:]]*=/{gsub(/[" ]/,"",$3); print $3; exit}' "$MANIFEST")
+          if [ "$MANIFEST_VERSION" != "$VERSION" ]; then
+            echo "::error::tag ${TAG} but ${CRATE} is at ${MANIFEST_VERSION} in ${MANIFEST}"
+            FAILED=1
+          else
+            echo "ok ${CRATE} ${MANIFEST_VERSION}"
+          fi
+        done
+        if [ "$FAILED" -ne 0 ]; then
+          echo "::error::refusing to publish: the set does not agree with ${TAG}"
+          exit 1
+        fi
+        echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Publish the set
+    needs: check
+    runs-on: ubuntu-latest
+    environment:
+      name: crates-io
+      url: https://crates.io/crates/paisa-rs
+    permissions:
+      id-token: write # required for trusted publishing
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up Rust toolchain
+      uses: dtolnay/rust-toolchain@stable
+    - name: Authenticate to crates.io over OIDC
+      uses: rust-lang/crates-io-auth-action@v1
+      id: auth
+    - name: Publish every crate that is not on crates.io at this version yet
+      env:
+        CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        VERSION: ${{ needs.check.outputs.version }}
+      run: |
+        set -euo pipefail
+        for CRATE in $CRATES; do
+          if curl -fsS -A "paisa-rs release workflow" "https://crates.io/api/v1/crates/${CRATE}/${VERSION}" >/dev/null 2>&1; then
+            echo "skip ${CRATE} ${VERSION}: already on crates.io"
+            continue
+          fi
+          echo "publish ${CRATE} ${VERSION}"
+          cargo publish -p "$CRATE"
+        done
