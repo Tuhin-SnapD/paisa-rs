@@ -20,6 +20,8 @@ pub enum StorageError {
     Serde(#[from] serde_json::Error),
     #[error("record not found: {0}")]
     NotFound(String),
+    #[error("storage backend error: {0}")]
+    Backend(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
