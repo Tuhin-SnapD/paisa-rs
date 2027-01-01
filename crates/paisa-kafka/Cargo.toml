@@ -1,0 +1,23 @@
+[package]
+name = "paisa-kafka"
+version = "0.1.0"
+edition = "2021"
+description = "Kafka outbox publisher and consumer for the Paisa-rs ledger"
+license = "MIT"
+repository = "https://github.com/Tuhin-SnapD/paisa-rs"
+
+[dependencies]
+paisa-core = { path = "../paisa-core" }
+paisa-storage = { path = "../paisa-storage" }
+paisa-storage-postgres = { path = "../paisa-storage-postgres" }
+async-trait = "0.1"
+serde_json = "1"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time"] }
+rskafka = "0.6"
+chrono = "0.4"
+uuid = { version = "1", features = ["v4", "serde"] }
+
+[dev-dependencies]
+paisa-ingestion = { path = "../paisa-ingestion" }
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "postgres"] }
+serde_json = "1"
