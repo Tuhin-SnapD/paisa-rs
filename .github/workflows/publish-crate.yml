@@ -1,0 +1,65 @@
+name: publish crate
+
+# Publishing is a tag and nothing else. A tag named `<crate>-v<version>`, for example
+# `paisa-core-v1.0.1`, publishes exactly that crate at that version. There is no token anywhere:
+# crates.io trusted publishing hands the job a short-lived token over OIDC, and the job checks the
+# tag against the crate's manifest first, so a wrong tag fails instead of publishing something
+# mislabelled. A push to main never publishes.
+on:
+  push:
+    tags:
+    - "*-v*"
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: crates-io
+      url: https://crates.io/crates/${{ github.ref_name }}
+    permissions:
+      id-token: write # required for trusted publishing
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up Rust toolchain
+      uses: dtolnay/rust-toolchain@stable
+
+    - name: Check the tag against the crate's manifest
+      id: check
+      run: |
+        set -euo pipefail
+        TAG="${GITHUB_REF_NAME}"
+        CRATE="${TAG%-v*}"
+        VERSION="${TAG##*-v}"
+        if [ "$CRATE" = "$TAG" ] || [ -z "$CRATE" ] || [ -z "$VERSION" ]; then
+          echo "::error::tag ${TAG} is not of the form <crate>-v<version>"
+          exit 1
+        fi
+        if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+          echo "::error::version ${VERSION} in tag ${TAG} is not MAJOR.MINOR.PATCH"
+          exit 1
+        fi
+        MANIFEST="crates/${CRATE}/Cargo.toml"
+        if [ ! -f "$MANIFEST" ]; then
+          echo "::error::no crate at ${MANIFEST} for tag ${TAG}"
+          exit 1
+        fi
+        MANIFEST_VERSION=$(awk '/^\[package\]/{p=1;next} /^\[/{p=0} p && /^version[[:space:]]*=/{gsub(/[" ]/,"",$3); print $3; exit}' "$MANIFEST")
+        echo "tag=${TAG} crate=${CRATE} tag_version=${VERSION} manifest_version=${MANIFEST_VERSION}"
+        if [ "$VERSION" != "$MANIFEST_VERSION" ]; then
+          echo "::error::tag says ${CRATE} ${VERSION} but ${MANIFEST} says ${MANIFEST_VERSION}; refusing to publish something mislabelled"
+          exit 1
+        fi
+        echo "crate=${CRATE}" >> "$GITHUB_OUTPUT"
+        echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+    - name: Authenticate to crates.io over OIDC
+      uses: rust-lang/crates-io-auth-action@v1
+      id: auth
+
+    - name: Publish ${{ steps.check.outputs.crate }} ${{ steps.check.outputs.version }}
+      env:
+        CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+      run: cargo publish -p "${{ steps.check.outputs.crate }}"
