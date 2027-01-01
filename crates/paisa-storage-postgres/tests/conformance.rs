@@ -6,7 +6,7 @@
 //! than silently skipping, because a skipped storage test is worse than no test.
 
 use paisa_ingestion::SyntheticWorkloadGenerator;
-use paisa_storage::{IngestOutcome, InMemoryRepository, LedgerRepository, StorageEngine};
+use paisa_storage::{InMemoryRepository, IngestOutcome, LedgerRepository, StorageEngine};
 use paisa_storage_postgres::PgRepository;
 
 fn url() -> String {
@@ -38,23 +38,42 @@ async fn conformance(repo: &dyn LedgerRepository) {
     assert!(!ds.events.is_empty());
 
     for event in &ds.events {
-        let outcome = repo.ingest_event(event.clone(), 1_764_900_010).await.unwrap();
-        assert!(matches!(outcome, IngestOutcome::Posted { .. }), "first ingest posts");
+        let outcome = repo
+            .ingest_event(event.clone(), 1_764_900_010)
+            .await
+            .unwrap();
+        assert!(
+            matches!(outcome, IngestOutcome::Posted { .. }),
+            "first ingest posts"
+        );
     }
 
-    assert_eq!(repo.list_events().await.len(), ds.events.len(), "every event is stored once");
+    assert_eq!(
+        repo.list_events().await.len(),
+        ds.events.len(),
+        "every event is stored once"
+    );
 
     // Re-ingesting is a duplicate, never a second posting.
     for event in &ds.events {
-        let outcome = repo.ingest_event(event.clone(), 1_764_900_020).await.unwrap();
+        let outcome = repo
+            .ingest_event(event.clone(), 1_764_900_020)
+            .await
+            .unwrap();
         match outcome {
-            IngestOutcome::Duplicate { idempotency_key, .. } => {
+            IngestOutcome::Duplicate {
+                idempotency_key, ..
+            } => {
                 assert_eq!(idempotency_key, event.idempotency_key)
             }
             other => panic!("re-ingest must be a duplicate, got {other:?}"),
         }
     }
-    assert_eq!(repo.list_events().await.len(), ds.events.len(), "duplicates store nothing new");
+    assert_eq!(
+        repo.list_events().await.len(),
+        ds.events.len(),
+        "duplicates store nothing new"
+    );
 
     // Unknown accounts are a NotFound, not a zero balance.
     let unknown = paisa_core::AccountId::deterministic("acc:does-not-exist:XXX");
@@ -86,14 +105,20 @@ async fn both_adapters_report_the_same_balances() {
     let pg = fresh_pg().await;
     let ds = dataset();
     for event in &ds.events {
-        mem.ingest_event(event.clone(), 1_764_900_010).await.unwrap();
+        mem.ingest_event(event.clone(), 1_764_900_010)
+            .await
+            .unwrap();
         pg.ingest_event(event.clone(), 1_764_900_010).await.unwrap();
     }
     let mut compared = 0;
     for account in mem.list_accounts().await {
         let a = mem.get_account_balance(account.id).await.unwrap();
         let b = pg.get_account_balance(account.id).await.unwrap();
-        assert_eq!(a, b, "balance mismatch on account {} ({})", account.code, account.currency);
+        assert_eq!(
+            a, b,
+            "balance mismatch on account {} ({})",
+            account.code, account.currency
+        );
         compared += 1;
     }
     assert!(compared > 0);
@@ -112,12 +137,22 @@ async fn concurrent_ingest_of_one_payment_posts_once() {
         async move { b.ingest_event(eb, 1_764_900_030).await.unwrap() },
     );
 
-    let posted = [&ra, &rb].iter().filter(|o| matches!(o, IngestOutcome::Posted { .. })).count();
-    let duplicates = [&ra, &rb].iter().filter(|o| matches!(o, IngestOutcome::Duplicate { .. })).count();
+    let posted = [&ra, &rb]
+        .iter()
+        .filter(|o| matches!(o, IngestOutcome::Posted { .. }))
+        .count();
+    let duplicates = [&ra, &rb]
+        .iter()
+        .filter(|o| matches!(o, IngestOutcome::Duplicate { .. }))
+        .count();
     assert_eq!(posted, 1, "exactly one posting wins the race");
     assert_eq!(duplicates, 1, "the loser is recorded as a duplicate");
     assert_eq!(repo.list_events().await.len(), 1, "one event row");
-    assert_eq!(repo.duplicate_count().await.unwrap(), 1, "one duplicate log row");
+    assert_eq!(
+        repo.duplicate_count().await.unwrap(),
+        1,
+        "one duplicate log row"
+    );
 
     let journals: i64 = sqlx::query_scalar("SELECT count(*) FROM journal_transactions")
         .fetch_one(repo.pool())
@@ -131,7 +166,9 @@ async fn ingest_writes_the_outbox_in_the_same_transaction() {
     let repo = fresh_pg().await;
     let ds = dataset();
     for event in ds.events.iter().take(3) {
-        repo.ingest_event(event.clone(), 1_764_900_040).await.unwrap();
+        repo.ingest_event(event.clone(), 1_764_900_040)
+            .await
+            .unwrap();
     }
     let pending = repo.pending_outbox().await.unwrap();
     assert_eq!(pending.len(), 3, "one outbox row per posted event");
@@ -139,7 +176,11 @@ async fn ingest_writes_the_outbox_in_the_same_transaction() {
     assert_eq!(topic, "paisa.ledger.posted");
     assert!(payload.get("journal_id").is_some());
     repo.mark_published(*id, 1_764_900_050).await.unwrap();
-    assert_eq!(repo.pending_outbox().await.unwrap().len(), 2, "published rows leave the queue");
+    assert_eq!(
+        repo.pending_outbox().await.unwrap().len(),
+        2,
+        "published rows leave the queue"
+    );
 }
 
 #[tokio::test]
@@ -162,7 +203,10 @@ async fn balance_reads_stay_consistent_while_a_writer_posts() {
     let mut last = 0i64;
     for _ in 0..200 {
         let balance = repo.get_account_balance(account).await.unwrap();
-        assert!(balance >= last, "balance went backwards: {balance} after {last}");
+        assert!(
+            balance >= last,
+            "balance went backwards: {balance} after {last}"
+        );
         last = balance;
         tokio::task::yield_now().await;
     }
