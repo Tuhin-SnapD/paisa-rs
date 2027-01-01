@@ -9,7 +9,6 @@ use paisa_observability::otlp;
 use paisa_observability::MetricsRegistry;
 use paisa_service::LedgerService;
 use paisa_storage::StorageEngine;
-use std::io::Write;
 use std::process::{Child, Command};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
