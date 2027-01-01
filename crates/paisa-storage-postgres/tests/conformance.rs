@@ -2,12 +2,11 @@
 //! PostgreSQL server, so the two adapters cannot drift apart without a test failing.
 //!
 //! The Postgres half needs a live server. Set `PAISA_TEST_DATABASE_URL` (default
-//! `postgres://paisa@127.0.0.1:55432/paisa`). These tests are `#[ignore]`d by default so a plain
-//! `cargo test` on a machine with no server still means something; when you ask for them they fail
-//! loudly rather than skipping:
+//! `postgres://paisa@127.0.0.1:55432/paisa`). CI runs them against a real server (the integration
+//! job in `.github/workflows/central-ci.yml` starts one). Locally:
 //!
 //! ```text
-//! cargo test -p paisa-storage-postgres --test conformance -- --ignored --test-threads=1
+//! cargo test -p paisa-storage-postgres --test conformance -- --test-threads=1
 //! ```
 
 use paisa_ingestion::SyntheticWorkloadGenerator;
@@ -93,21 +92,18 @@ async fn conformance(repo: &dyn LedgerRepository) {
 }
 
 #[tokio::test]
-#[ignore = "needs a live PostgreSQL server; run with --ignored"]
 async fn in_memory_satisfies_the_contract() {
     let repo = InMemoryRepository::new(StorageEngine::new());
     conformance(&repo).await;
 }
 
 #[tokio::test]
-#[ignore = "needs a live PostgreSQL server; run with --ignored"]
 async fn postgres_satisfies_the_same_contract() {
     let repo = fresh_pg().await;
     conformance(&repo).await;
 }
 
 #[tokio::test]
-#[ignore = "needs a live PostgreSQL server; run with --ignored"]
 async fn both_adapters_report_the_same_balances() {
     let mem = InMemoryRepository::new(StorageEngine::new());
     let pg = fresh_pg().await;
@@ -133,7 +129,6 @@ async fn both_adapters_report_the_same_balances() {
 }
 
 #[tokio::test]
-#[ignore = "needs a live PostgreSQL server; run with --ignored"]
 async fn concurrent_ingest_of_one_payment_posts_once() {
     let repo = fresh_pg().await;
     let event = dataset().events[0].clone();
@@ -171,7 +166,6 @@ async fn concurrent_ingest_of_one_payment_posts_once() {
 }
 
 #[tokio::test]
-#[ignore = "needs a live PostgreSQL server; run with --ignored"]
 async fn ingest_writes_the_outbox_in_the_same_transaction() {
     let repo = fresh_pg().await;
     let ds = dataset();
@@ -194,7 +188,6 @@ async fn ingest_writes_the_outbox_in_the_same_transaction() {
 }
 
 #[tokio::test]
-#[ignore = "needs a live PostgreSQL server; run with --ignored"]
 async fn balance_reads_stay_consistent_while_a_writer_posts() {
     // The balance is read in one statement, so every value it returns is a balance that existed at
     // some instant. With a writer posting one event at a time, the sequence of reads must never go
