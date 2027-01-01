@@ -1,3 +1,14 @@
+//! Core types for the paisa-rs ledger: money, accounts, journals, payment events and the errors
+//! they return.
+//!
+//! Everything here is plain data plus the invariants that make it safe to post: a [`Money`] carries
+//! an integer minor amount and a [`Currency`], a [`JournalTransaction`] is balanced or it is
+//! rejected, and the id types ([`AccountId`], [`JournalId`], [`EventId`]) are UUIDs that can be
+//! derived deterministically from a seed with [`AccountId::deterministic`] and its siblings.
+//!
+//! This crate is re-exported as `paisa::core` from the `paisa-rs` facade, which is what most
+//! callers depend on.
+
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
