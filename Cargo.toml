@@ -10,6 +10,11 @@ members = [
     "crates/paisa-api",
     "crates/paisa-cli",
     "crates/paisa-observability",
+    "crates/paisa-rs",
+    "crates/paisa-storage-postgres",
+    "crates/paisa-kafka",
+    "crates/paisa-grpc",
+    "crates/paisa-service",
 ]
 
 [workspace.dependencies]

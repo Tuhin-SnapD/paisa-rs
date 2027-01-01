@@ -1,16 +1,22 @@
 [package]
 name = "paisa-api"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
+description = "Axum REST API for the Paisa-rs ledger and reconciliation engine"
+license = "MIT"
+repository = "https://github.com/Tuhin-SnapD/paisa-rs"
+keywords = ["rest", "api", "axum", "ledger"]
+categories = ["web-programming::http-server", "finance"]
 
 [dependencies]
-paisa-core = { path = "../paisa-core" }
-paisa-ledger = { path = "../paisa-ledger" }
-paisa-ingestion = { path = "../paisa-ingestion" }
-paisa-storage = { path = "../paisa-storage" }
-paisa-reconciliation = { path = "../paisa-reconciliation" }
-paisa-replay = { path = "../paisa-replay" }
-paisa-observability = { path = "../paisa-observability" }
+paisa-core = { version = "1.0.0", path = "../paisa-core" }
+paisa-ledger = { version = "1.0.0", path = "../paisa-ledger" }
+paisa-ingestion = { version = "1.0.0", path = "../paisa-ingestion" }
+paisa-storage = { version = "1.0.0", path = "../paisa-storage" }
+paisa-service = { version = "1.0.0", path = "../paisa-service" }
+paisa-reconciliation = { version = "1.0.0", path = "../paisa-reconciliation" }
+paisa-replay = { version = "1.0.0", path = "../paisa-replay" }
+paisa-observability = { version = "1.0.0", path = "../paisa-observability" }
 axum = { workspace = true }
 tokio = { workspace = true }
 tower = { workspace = true }

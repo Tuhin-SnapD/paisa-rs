@@ -1,13 +1,18 @@
 [package]
 name = "paisa-reconciliation"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
+description = "Three-way reconciliation of gateway events, bank settlements and the ledger"
+license = "MIT"
+repository = "https://github.com/Tuhin-SnapD/paisa-rs"
+keywords = ["reconciliation", "payments", "matching", "ledger"]
+categories = ["finance"]
 
 [dependencies]
-paisa-core = { path = "../paisa-core" }
-paisa-ledger = { path = "../paisa-ledger" }
+paisa-core = { version = "1.0.0", path = "../paisa-core" }
+paisa-ledger = { version = "1.0.0", path = "../paisa-ledger" }
 serde = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
-paisa-ingestion = { path = "../paisa-ingestion" }
+paisa-ingestion = { version = "1.0.0", path = "../paisa-ingestion" }

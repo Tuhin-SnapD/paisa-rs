@@ -3,13 +3,15 @@
 [![CI](https://github.com/Tuhin-SnapD/paisa-rs/actions/workflows/central-ci.yml/badge.svg)](https://github.com/Tuhin-SnapD/paisa-rs/actions/workflows/central-ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/rust-2021%20edition-orange.svg)](Cargo.toml)
-[![Status](https://img.shields.io/badge/status-phases%201--7%20built%2C%20in--memory%20storage-orange.svg)](#what-works-today)
+[![Status](https://img.shields.io/badge/status-phases%201--10%20built%2C%20Postgres%20%2B%20Kafka%20%2B%20gRPC%20%2B%20OTel-orange.svg)](#what-works-today)
 
 **A double-entry ledger and three-way reconciliation engine in Rust: ingest payment events, post balanced journals, match gateway transactions against bank settlements, and replay the whole history to prove it is deterministic.**
 
 Core guarantee: every accepted financial event is traceable, every posted journal is balanced, every duplicate is handled safely, and every financial state is reproducible from the same event sequence.
 
-> **Status: phases 1-7 are built and run in memory.** The ledger, ingestion parsers, three-way reconciliation, deterministic replay, REST API, CLI and dashboard all work against an in-process repository seeded from fixtures. PostgreSQL persistence (`sqlx`), Kafka/Redpanda streaming, a Tonic gRPC server and OpenTelemetry export are designed but **not implemented**: the schema in `migrations/001_init.sql` and the contract in `proto/paisa.proto` describe that work, they are not running code.
+> **Status: phases 1-10 are built and tested.** The ledger, ingestion parsers, three-way reconciliation, deterministic replay, REST API, CLI and dashboard work against an in-process repository seeded from fixtures. On top of that, PostgreSQL persistence runs against a real server, the transactional outbox delivers to a real Kafka broker, a Tonic gRPC server serves the `PaisaEngine` contract from `proto/paisa.proto`, and service spans export over OTLP to a real collector. Each of those is covered by a test that starts the real service, not a mock.
+>
+> **Not built:** authentication, tenant isolation, rate limiting (phase 11), Kafka consumer groups with offset commits tied to ledger transactions, OTLP metric export, and the chaos/scale suites (phase 12). The README says so wherever it applies rather than implying the whole stack is production ready.
 
 ## Quickstart
 
@@ -73,12 +75,12 @@ cargo run -p paisa-cli -- replay --date 2026-12-05 --source ./fixtures/day-01.js
 | Area | Built | Planned |
 |---|---|---|
 | Ledger | Double-entry postings in integer minor units, multi-currency totals, reversals, hierarchical rollups, historical balances, statements, SHA-256 state hashing, integrity verifier | — |
-| Ingestion | JSONL, CSV and MT940 parsers, schema normalization, deduplication, dead-letter isolation, synthetic workload generator | Kafka consumer groups |
+| Ingestion | JSONL, CSV and MT940 parsers, schema normalization, deduplication, dead-letter isolation, synthetic workload generator, and an outbox that delivers posted journals to Kafka | Kafka consumer groups, retry topics |
 | Reconciliation | Three-way matching across gateway, bank and ledger: exact and fuzzy references, fee tolerance, timestamp windows, partial, aggregated and duplicate settlements, auditable exception resolution | — |
 | Replay | Full, date-range and offset scopes, shadow ledger, checkpoints, interrupted-run recovery, hash diffing | — |
-| Storage | Atomic in-memory repository with durable idempotency records, transactional outbox and an in-process topic/offset bus | PostgreSQL via `sqlx` (schema exists, adapter does not) |
-| API | Axum REST with an OpenAPI document at `/v1/openapi.json`, correlation IDs, Prometheus-format metrics | Tonic gRPC server, auth, tenant isolation, rate limiting |
-| Observability | Counter metrics, structured `tracing` logs, health endpoint | OpenTelemetry OTLP export, distributed traces |
+| Storage | Atomic in-memory repository, plus a PostgreSQL adapter (`paisa-storage-postgres`) over `sqlx` with a real schema, transactional ingest, a primary-key idempotency gate, duplicate logging and an outbox | Connection pooling tuning, migrations runner beyond the single schema file |
+| API | Axum REST with an OpenAPI document at `/v1/openapi.json`, correlation IDs, Prometheus-format metrics, and a Tonic gRPC server for the eight `PaisaEngine` RPCs | Auth, tenant isolation, rate limiting |
+| Observability | Counter metrics, structured `tracing` logs, health endpoint, and OTLP/gRPC span export wired through the same registry | OTLP metric export, collector-side sampling policy |
 | Dashboard | React + TypeScript + Tailwind control plane over a labelled seeded dataset | — |
 
 ## Vision
@@ -125,13 +127,26 @@ Prerequisites:
 - Rust toolchain (stable, MSVC on Windows)
 - Visual Studio Build Tools with C++ workload
 - Node.js 20+ & pnpm (for the Operations Dashboard)
-- (Optional) Docker for PostgreSQL 16 + Redpanda/Kafka (`docker compose up -d`)
+- (Optional, for the storage and delivery tests) PostgreSQL 16 and a Kafka broker. `docker compose up -d` starts both, or point `PAISA_TEST_DATABASE_URL` and `PAISA_TEST_KAFKA` at servers you already run. The collector binary `otelcol-contrib` is only needed for the OTel test.
 
 ### 1. Build & Test Rust Workspace
 
 ```bash
 cargo build --workspace
 cargo test --workspace
+```
+
+The engine tests need nothing running. Three suites do, and they fail rather than skip when the service is missing, because a storage or delivery test that silently does nothing is worse than no test:
+
+```bash
+# PostgreSQL 16 on 127.0.0.1:55432 (or your own, via PAISA_TEST_DATABASE_URL)
+cargo test -p paisa-storage-postgres
+
+# A Kafka broker on 127.0.0.1:9092 (or your own, via PAISA_TEST_KAFKA)
+cargo test -p paisa-kafka
+
+# A collector listening on 127.0.0.1:4317, started by the test from /tmp/otelcol/otelcol-contrib
+cargo test -p paisa-service
 ```
 
 ### 2. Start the Backend REST API (with seeded demo dataset)
@@ -168,7 +183,7 @@ cargo run -p paisa-cli -- verify-ledger --source ./fixtures/day-01.jsonl
 
 ## Event ingestion subsystem
 
-Ingestion sources: REST API, JSONL bulk imports, CSV and MT940 bank statements. Kafka consumption is planned (phase 9). Canonical `PaymentEvent` includes event id, idempotency key, source system, payment reference, merchant id, amount in integer minor units, currency, payment status, event type, event timestamp, received timestamp, metadata, schema version.
+Ingestion sources: REST API, JSONL bulk imports, CSV and MT940 bank statements. Kafka *consumption* is not built; the outbox publishes to Kafka, nothing reads back from it yet. Canonical `PaymentEvent` includes event id, idempotency key, source system, payment reference, merchant id, amount in integer minor units, currency, payment status, event type, event timestamp, received timestamp, metadata, schema version.
 
 Supports validation, schema versioning, normalization, duplicate detection, out-of-order events, configurable retry policies, exponential backoff, dead-letter queues, backpressure, consumer concurrency, graceful shutdown. A synthetic event generator produces realistic payment workloads including malformed, duplicated, delayed, and out-of-order events.
 
@@ -210,6 +225,22 @@ paisa replay --date 2026-12-05 --source ./fixtures/day-01.jsonl --verify-determi
 
 Report includes total/successful/duplicate/failed events, journals generated, invariant results, original and replayed state hashes, determinism result. Replay never mutates the original ledger. Uses stable ordering, explicit timestamps, deterministic identifiers, versioned rules.
 
+## Storage: PostgreSQL
+
+`paisa-storage-postgres` implements the same `LedgerRepository` trait as the in-memory engine, so the ledger behaves identically whichever one is behind it. The guarantees that matter live in the database rather than in Rust:
+
+- `payment_events.event_id` is unique, so one gateway event cannot be stored twice.
+- `idempotency_keys` has `(scope, key)` as its primary key, and the ingest inserts that row first. Two concurrent ingests of the same payment serialise on it; the loser is written to `duplicate_logs` and returns `Duplicate` instead of posting a second journal.
+- The event, its journal, its entries, its idempotency record and its outbox row commit in one transaction, so a crash cannot leave a posted journal with no event behind it.
+
+The migration is `crates/paisa-storage-postgres/migrations/0001_init.sql`. Money is `bigint` minor units everywhere; balances are computed in SQL with the same debit-normal / credit-normal rule the in-memory ledger uses, which the conformance test enforces by comparing both adapters account by account.
+
+## Delivery: the transactional outbox to Kafka
+
+`paisa-kafka` drains committed outbox rows onto the `paisa.ledger.posted` topic. It publishes first and marks the row published second, so a failure between the two leaves the row pending and the next drain delivers it. That at-least-once behaviour on top of the exactly-once database write is the whole reason the outbox exists, and it has its own test: commit, simulate dying before the publish, restart, drain, and the record arrives exactly once.
+
+What is not built: consumer groups, offset commits tied to ledger transactions, retry topics, and backpressure. The crate publishes and reads; it does not yet consume as a service.
+
 ## REST and gRPC APIs
 
 REST endpoints:
@@ -228,7 +259,13 @@ REST endpoints:
 - GET /v1/metrics
 - GET /v1/health
 
-The OpenAPI document is served at `/v1/openapi.json`. `proto/paisa.proto` defines the planned gRPC surface, but no server is generated yet. Auth, tenant isolation and rate limiting are planned (phase 11); request correlation IDs are implemented.
+The OpenAPI document is served at `/v1/openapi.json`.
+
+gRPC: `proto/paisa.proto` is compiled by `tonic-build` (with a vendored `protoc`, so no system protobuf is needed) and served by `paisa-grpc`. The service exposes `IngestEvent`, `IngestStatement`, `RunReconciliation`, `GetReconciliation`, `GetAccountBalance`, `RunReplay`, `ResolveException` and `Health`.
+
+Both transports are adapters over the same operations in `paisa-service`, so there is one implementation of each operation and two ways to reach it. The gRPC surface is narrower than REST: the list endpoints (events, journals, accounts, exceptions, overview, demo seed) have no RPC.
+
+Auth, tenant isolation and rate limiting are not built (phase 11); request correlation IDs are.
 
 ## Operations dashboard
 
@@ -236,7 +273,9 @@ React + TypeScript control plane: dark-first, charcoal/navy backgrounds, restrai
 
 ## Observability
 
-Prometheus-format metrics at `/v1/metrics/prometheus`, structured JSON logging via `tracing`, and a health endpoint. OpenTelemetry trace export is planned (phase 10).
+Prometheus-format metrics at `/v1/metrics/prometheus`, structured JSON logging via `tracing`, and a health endpoint.
+
+OpenTelemetry: set `OTEL_EXPORTER_OTLP_ENDPOINT` (for example `http://127.0.0.1:4317`) and the service exports spans over OTLP/gRPC — `paisa.ingest_events`, `paisa.run_reconciliation` and `paisa.run_replay`, each carrying its outcome counts as attributes. With no endpoint configured the global tracer is a no-op and nothing leaves the process. OTLP *metric* export is not built; metrics stay on the Prometheus endpoint.
 
 ## Roadmap
 
@@ -250,13 +289,16 @@ Prometheus-format metrics at `/v1/metrics/prometheus`, structured JSON logging v
 - [x] Operations dashboard (`dashboard/`: React + TypeScript + Tailwind CSS + Recharts control plane with Overview, Event Explorer, Ledger Explorer, Reconciliation Workbench, Replay Studio, Performance Lab, System Health)
 - [x] Benchmarks and property tests (`proptest` ledger invariants + `criterion` `ledger_bench`)
 
+- [x] PostgreSQL persistence (`paisa-storage-postgres`): `sqlx` adapter behind the existing `LedgerRepository` trait, real schema, transactional ingest, primary-key idempotency gate, duplicate log, outbox. Runtime-checked queries, not compile-time macros; the idempotency gate is the primary key rather than an advisory lock; there is no separate relay worker, `drain_outbox` is called by the process that needs delivery.
+- [x] Kafka delivery (`paisa-kafka`): pure-Rust `rskafka` client, publish-then-mark outbox drain, tests against a real single-node KRaft broker including the crash-before-publish case.
+- [x] Tonic gRPC and OTLP traces (`paisa-grpc`, `paisa-observability`): `PaisaEngine` served over gRPC from the shared service layer, spans exported over OTLP/gRPC to a real collector.
+
 ### Upcoming Phases
 
-- [ ] **Phase 8 — Live PostgreSQL & SQLx Persistence (`paisa-storage`)**: Implement `PostgresRepository` backed by `sqlx` connection pools, compile-time checked queries against `migrations/001_init.sql`, advisory locks for concurrent idempotency, and automated outbox relay workers.
-- [ ] **Phase 9 — Kafka / Redpanda Streaming Integration (`paisa-kafka`)**: Wire `rdkafka` consumer groups with manual offset commits tied to DB ledger transactions, exponential-backoff retry topics, backpressure controls, and graceful shutdown hooks.
-- [ ] **Phase 10 — Tonic gRPC Server & OpenTelemetry OTLP (`paisa-grpc`, `paisa-observability`)**: Compile `proto/paisa.proto` via `tonic-build`, expose the `PaisaEngine` gRPC service alongside Axum REST, and export distributed spans/metrics via OpenTelemetry OTLP.
-- [ ] **Phase 11 — Multi-Tenant Security & Rate Limiting (`paisa-api`)**: Add JWT/API-key auth middleware, strict tenant isolation across accounts/events/reconciliations, token-bucket rate limiting, and role-based approval gates for exception resolution and reversals.
-- [ ] **Phase 12 — Chaos, Crash-Recovery & Scale Verification**: Add concurrent duplicate storm tests, mid-transaction crash simulation for outbox/checkpoint recovery, multi-100k event Criterion throughput suites, and containerized deployment manifests.
+- [ ] **Phase 11 — Kafka consumption and retry topics (`paisa-kafka`)**: consumer groups with manual offset commits tied to ledger transactions, exponential-backoff retry topics, backpressure and graceful shutdown.
+- [ ] **Phase 11b — OTLP metric export (`paisa-observability`)**: push the existing counters through an OTLP metrics exporter alongside the Prometheus endpoint, with a sampling policy owned by the collector.
+- [ ] **Phase 12 — Multi-Tenant Security & Rate Limiting (`paisa-api`)**: Add JWT/API-key auth middleware, strict tenant isolation across accounts/events/reconciliations, token-bucket rate limiting, and role-based approval gates for exception resolution and reversals.
+- [ ] **Phase 13 — Chaos, Crash-Recovery & Scale Verification**: Add concurrent duplicate storm tests, mid-transaction crash simulation for outbox/checkpoint recovery, multi-100k event Criterion throughput suites, and containerized deployment manifests.
 
 ## License
 

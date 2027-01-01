@@ -1,0 +1,23 @@
+[package]
+name = "paisa-service"
+version = "1.0.0"
+edition = "2021"
+description = "Transport-independent operations for the Paisa-rs ledger, shared by the REST API and gRPC"
+license = "MIT"
+repository = "https://github.com/Tuhin-SnapD/paisa-rs"
+
+[dependencies]
+paisa-core = { version = "1.0.0", path = "../paisa-core" }
+paisa-ingestion = { version = "1.0.0", path = "../paisa-ingestion" }
+paisa-observability = { version = "1.0.0", path = "../paisa-observability" }
+paisa-reconciliation = { version = "1.0.0", path = "../paisa-reconciliation" }
+paisa-replay = { version = "1.0.0", path = "../paisa-replay" }
+paisa-storage = { version = "1.0.0", path = "../paisa-storage" }
+serde = { workspace = true }
+serde_json = "1"
+tokio = { version = "1", features = ["sync"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "net", "time"] }
+paisa-ingestion = { version = "1.0.0", path = "../paisa-ingestion" }
+paisa-storage = { version = "1.0.0", path = "../paisa-storage" }

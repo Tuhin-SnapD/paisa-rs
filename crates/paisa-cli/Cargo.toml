@@ -1,21 +1,27 @@
 [package]
 name = "paisa-cli"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
+description = "Command-line front end for the Paisa-rs ledger and reconciliation engine"
+license = "MIT"
+repository = "https://github.com/Tuhin-SnapD/paisa-rs"
+readme = "README.md"
+keywords = ["ledger", "reconciliation", "cli", "accounting", "fintech"]
+categories = ["command-line-utilities", "finance"]
 
 [[bin]]
 name = "paisa"
 path = "src/main.rs"
 
 [dependencies]
-paisa-core = { path = "../paisa-core" }
-paisa-ledger = { path = "../paisa-ledger" }
-paisa-ingestion = { path = "../paisa-ingestion" }
-paisa-storage = { path = "../paisa-storage" }
-paisa-reconciliation = { path = "../paisa-reconciliation" }
-paisa-replay = { path = "../paisa-replay" }
-paisa-observability = { path = "../paisa-observability" }
-paisa-api = { path = "../paisa-api" }
+paisa-core = { version = "1.0.0", path = "../paisa-core" }
+paisa-ledger = { version = "1.0.0", path = "../paisa-ledger" }
+paisa-ingestion = { version = "1.0.0", path = "../paisa-ingestion" }
+paisa-storage = { version = "1.0.0", path = "../paisa-storage" }
+paisa-reconciliation = { version = "1.0.0", path = "../paisa-reconciliation" }
+paisa-replay = { version = "1.0.0", path = "../paisa-replay" }
+paisa-observability = { version = "1.0.0", path = "../paisa-observability" }
+paisa-api = { version = "1.0.0", path = "../paisa-api" }
 clap = { workspace = true }
 tokio = { workspace = true }
 serde_json = { workspace = true }
