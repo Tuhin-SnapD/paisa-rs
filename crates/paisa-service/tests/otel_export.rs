@@ -75,9 +75,15 @@ async fn service_spans_reach_a_real_collector() {
             .expect("init OTLP export");
 
         let service = LedgerService::new(StorageEngine::new(), Arc::new(MetricsRegistry::new()));
-        let summary = service.ingest_events(vec![event("otel-1")], 1_764_900_100).await.unwrap();
+        let summary = service
+            .ingest_events(vec![event("otel-1")], 1_764_900_100)
+            .await
+            .unwrap();
         assert_eq!(summary.accepted, 1);
-        service.run_replay(Default::default(), 1_764_900_200).await.unwrap();
+        service
+            .run_replay(Default::default(), 1_764_900_200)
+            .await
+            .unwrap();
 
         drop(guard); // flushes the exporter
     }
@@ -106,5 +112,8 @@ async fn service_spans_reach_a_real_collector() {
         "the replay span never reached the collector; file held: {}",
         &seen[..seen.len().min(400)]
     );
-    assert!(seen.contains("paisa-test"), "the service name travels with the span");
+    assert!(
+        seen.contains("paisa-test"),
+        "the service name travels with the span"
+    );
 }
